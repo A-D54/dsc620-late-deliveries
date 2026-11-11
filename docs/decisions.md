@@ -204,3 +204,25 @@ Alternatives rejected: using carrier date (that is the handoff, not customer del
 counting undelivered orders as late (they are unknown, not late).
 Consequences: Undelivered orders are excluded from the late-rate denominator (or shown
 separately) — confirm against the question's intent.
+
+## D13. Kaggle auth: KAGGLE_API_TOKEN, not username/key
+Date: 2026-11-11 | Status: Accepted
+Context: The original plan assumed the legacy Kaggle auth (`KAGGLE_USERNAME` +
+`KAGGLE_KEY` from a downloaded `kaggle.json`). The Kaggle account actually in use
+issued a single bearer-style API token instead (the installed `kaggle`/`kagglesdk`
+client reads `KAGGLE_API_TOKEN` from the environment directly — confirmed by
+inspecting the installed package's own auth error message).
+Decision: Use `KAGGLE_API_TOKEN` as the one Kaggle secret in `.env`.
+`src/extract/olist_db.py` checks for it and relies on `load_dotenv()` to set it as
+a real environment variable before the Kaggle client authenticates.
+Rationale: Matches the credentials Kaggle actually issues today; one variable
+instead of two.
+Alternatives rejected: forcing the older username/key flow (not what the account
+was issued).
+Consequences: `.env.example` updated. For Milestone 0 itself, the dataset was
+obtained via a manually-downloaded zip extracted into `data/raw/olist/` (the token
+wasn't in hand yet when the proof was needed) — the loader step (CSVs -> DuckDB,
+`raw_operational` schema) is fully code-driven either way; only the one-time
+dataset acquisition used a manual download this once. Going forward (partner's
+machine, CI, a fresh clone), `KAGGLE_API_TOKEN` in `.env` makes the download step
+itself code-driven too.

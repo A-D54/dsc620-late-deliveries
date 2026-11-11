@@ -40,16 +40,26 @@ interventions (seller coaching, capacity planning around holidays).
 
 ## Proof (≥ 50 real records pulled by code, per source)
 
-> **To complete before submission.** Run each extractor and attach a screenshot or
-> printout of at least 50 rows. "If you cannot pull 50 records today, it is not a
-> source yet."
+All three extractors are implemented (`src/extract/`) and have been run for real.
+Full printouts are in `docs/proposal_proof/`.
 
-- **Olist:** `SELECT * FROM orders LIMIT 50;` against the loaded operational DB —
-  attach the printout. *(Status: TODO — load the CSVs and run it.)*
-- **Nager.Date:** `GET /api/v3/PublicHolidays/{year}/BR` for a few years, printing the
-  first 50 holiday records across years. *(Status: TODO.)*
-- **Frankfurter:** `GET /{start}..{end}?from=BRL&to=USD` over the order date range,
-  printing 50 daily rates. *(Status: TODO.)*
+- **Olist:** `python -m src.extract.olist_db` downloaded all 9 tables (already in
+  hand as a Kaggle zip; the script also supports a fresh `KAGGLE_API_TOKEN`-based
+  pull via the Kaggle API for a clean clone), loaded them into DuckDB
+  (`raw_operational` schema), and ran `SELECT * FROM raw_operational.orders ORDER
+  BY order_purchase_timestamp LIMIT 50` (the 50 oldest orders, 2016-09-04 to
+  2016-10-04 — not an arbitrary/unordered 50). Row counts: 99,441 orders, 112,650
+  order items, 32,951 products, 3,095 sellers, 99,441 customers. See
+  `docs/proposal_proof/olist_proof.txt`.
+- **Nager.Date:** `python -m src.extract.holidays_api` pulled Brazil public
+  holidays for 2015–2024 — **141 records** across 10 years. See
+  `docs/proposal_proof/holidays_proof.txt`.
+- **Frankfurter:** `python -m src.extract.fx_api` pulled daily BRL→USD rates for
+  2023-01-01 to 2023-05-01 — **84 records**. See
+  `docs/proposal_proof/fx_proof.txt`.
+
+Every raw response is saved untouched under `data/raw/` with a manifest entry
+(`data/raw/manifest.json`: source, URL, timestamp, record count) per pull.
 
 ---
 
@@ -77,5 +87,5 @@ interventions (seller coaching, capacity planning around holidays).
 ### Checklist before we submit this proposal
 - [ ] Fill in both names and IDs.
 - [ ] Confirm the topic is still free (email the instructor to claim T8).
-- [ ] Run all three extractors and attach the 50-record proofs.
+- [x] Run all three extractors and attach the 50-record proofs.
 - [ ] Verify the Olist license line.
