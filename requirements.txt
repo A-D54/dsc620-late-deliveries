@@ -1,0 +1,10 @@
+# Versions will be pinned (==) once we `pip install` for real during Milestone 0.
+pandas
+duckdb
+dbt-duckdb
+dash
+plotly
+requests
+python-dotenv
+pytest
+kaggle

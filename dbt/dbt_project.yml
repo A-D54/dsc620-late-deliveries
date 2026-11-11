@@ -1,0 +1,26 @@
+name: 'late_deliveries'
+version: '1.0.0'
+config-version: 2
+
+profile: 'late_deliveries'
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+analysis-paths: ["analyses"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+target-path: "target"
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  late_deliveries:
+    staging:
+      +materialized: view
+    silver:
+      +materialized: view
+    gold:
+      +materialized: table

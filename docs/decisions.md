@@ -1,0 +1,206 @@
+# decisions.md — DSC 620 Late Deliveries Pipeline
+
+> Dated decision log (ADR-style). Append a new entry when a real choice is made;
+> do not rewrite old ones. When a decision changes the design, also update
+> `docs/DESIGN.md` (and `CLAUDE.md` if it changes how we build). Status is one of
+> Proposed / Accepted / Superseded.
+
+Template:
+```
+## D<n>. <short title>
+Date: YYYY-MM-DD | Status: <Proposed|Accepted|Superseded>
+Context: <why this came up>
+Decision: <what we chose>
+Rationale: <why>
+Alternatives rejected: <and why>
+Consequences: <what this commits us to>
+```
+
+---
+
+## D1. Topic 8 — online store late deliveries
+Date: 2026-11-__ | Status: Accepted
+Context: Pair project; had to pick one topic from the catalogue (first come, first
+served).
+Decision: Topic 8, "An online store's late deliveries" (Olist + holidays API + FX API).
+Rationale: A real relational source with keys/FKs, a natural star schema, a real
+watermark-extraction story, and joins that can multiply rows — the richest topic for
+practicing the engineering, and the closest to a production lakehouse workflow.
+Alternatives rejected: others in the catalogue were thinner on relational modeling /
+incremental extraction.
+Consequences: Three sources of two types; pair-scope requirements apply.
+
+## D2. Medallion layering (Bronze/Silver/Gold) mapped to raw/staging/warehouse
+Date: 2026-11-__ | Status: Accepted
+Context: The rubric requires a raw layer, a staging layer and a modeled warehouse.
+Decision: Use the Databricks medallion vocabulary (Bronze=raw files, Silver=dbt
+staging, Gold=star-schema marts), stated as a mapping in the report.
+Rationale: Industry-standard convention; maps one-to-one onto the required layers;
+reinforces the "modeled like a real platform" story.
+Alternatives rejected: dbt's own staging/marts naming (fine too, but medallion is
+clearer for the report's architecture section). Keep ONE vocabulary consistently.
+Consequences: "Bronze" here is just `data/raw/`, not a separate database.
+
+## D3. Fact grain = one order item
+Date: 2026-11-__ | Status: Accepted
+Context: An order has multiple items (different sellers/products), multiple payments.
+Decision: `fact_order_item`, grain one row per (`order_id`, `order_item_id`).
+Rationale: Lateness must be attributable to the seller and product on each item;
+order grain loses multi-seller detail. Payments are per order and fan out, so they
+are aggregated (or excluded) rather than joined at item grain.
+Alternatives rejected: one row per order (loses seller/product attribution); one row
+per delivery (Olist has no clean delivery-leg grain).
+Consequences: Row-count checks around every join; delivery timing (per order) is
+carried onto each item.
+
+## D4. Extensions: dbt + Scheduling (required), History (bonus)
+Date: 2026-11-__ | Status: Accepted
+Context: A pair must do two extensions; a third earns bonus.
+Decision: dbt and Scheduling as the two required; History (Type-2 SCD) as the bonus.
+Rationale: dbt absorbs the Transform+Test phases and is the strongest fit; Scheduling
+is cheap and pairs with the incremental extraction; History is the most impressive and
+most "real platform" but highest effort, so it is the droppable bonus.
+Alternatives rejected: NoSQL (relational source, weaker fit); CI (easy but less
+educational than History).
+Consequences: If time is tight near the deadline, History can drop to a bonus attempt
+without losing a required extension.
+
+## D5. History via a derived `on_time_tier` on `dim_seller`
+Date: 2026-11-__ | Status: Accepted
+Context: Olist's raw dimensions are static — SCD2 on a raw attribute (e.g. seller
+state) would never produce a second version, making the extension hollow.
+Decision: SCD2 `dim_seller` on a derived `on_time_tier` computed from the seller's
+rolling on-time rate as orders accumulate over the incremental loads.
+Rationale: Produces genuine history, is meaningful for the question ("were late
+deliveries from sellers already trending poor?"), and demonstrates the point-in-time
+join properly.
+Alternatives rejected: SCD2 on a static attribute (no versions); treating order-status
+progression as SCD2 (that is a fact/accumulating-snapshot concept, not a dimension).
+Consequences: Need a rolling-rate computation ordered by date; tier thresholds and the
+rolling window must be chosen (open).
+
+## D6. Simulate a daily feed by advancing a date cutoff
+Date: 2026-11-__ | Status: Accepted
+Context: Olist is a static dump, so a daily scheduled re-run would ingest no new data,
+and the incremental watermark would never advance.
+Decision: Each pipeline run advances a `cutoff_date` and loads only orders up to it
+(with an overlap window back from the watermark), simulating daily arrival.
+Rationale: Makes the required incremental extraction and the Scheduling extension both
+real on a static source.
+Alternatives rejected: full reload each run (not incremental); leaving scheduling as a
+no-op (hollow extension).
+Consequences: Need a persisted cutoff/watermark; upsert on `order_id` so overlap
+re-pulls update rather than duplicate.
+
+## D7. Warehouse engine — DuckDB only
+Date: 2026-11-11 | Status: Accepted
+Context: The star schema must load into SQLite, DuckDB or Postgres, with a dbt
+adapter. The Topic 8 catalog entry says to load Olist into "PostgreSQL or SQLite" as
+the operational database, while the general rubric allows DuckDB for the final
+warehouse — these can be the same engine or two separate ones.
+Decision: One DuckDB file for everything, with three schemas: `raw_operational`
+(simulates the Olist operational store), `staging`, `marts`. No Postgres server.
+Rationale: No server to install or keep running on either machine; nothing beyond
+the git repo needs to stay in sync between the two partners' machines; `dbt-duckdb`
+is the lightest adapter; DuckDB handles both the "SQL against an operational store"
+step and the analytical marts fine at this project's scale (a few thousand rows).
+Schema separation inside one engine still tells the "operational DB -> analytical
+warehouse" story the rubric wants.
+Alternatives rejected: Postgres (operational) + DuckDB (marts) split — more literal
+match to the catalog wording, but adds a second thing (a running Postgres server)
+that must be set up and kept in sync on two machines, for no real benefit at this
+scale. Postgres only — same server overhead, plus `dbt-postgres` instead of the
+lighter `dbt-duckdb`. SQLite — weaker analytics/dbt story.
+Consequences: `data/warehouse.duckdb` lives under `data/` (gitignored, rebuilt by
+re-running the pipeline). dbt profile targets `dbt-duckdb` against that file.
+
+## D10. Full dbt project structure, profiles.yml kept in-repo
+Date: 2026-11-11 | Status: Accepted
+Context: The initial scaffold only had `dbt/models/`. A real dbt project also uses
+`seeds/`, `snapshots/`, `macros/`, its own `tests/`, `dbt_project.yml` and
+`profiles.yml` — the last of which normally lives outside the repo (`~/.dbt/`)
+since it can hold connection secrets.
+Decision: Add `dbt/seeds/`, `dbt/snapshots/`, `dbt/macros/`, `dbt/tests/` (dbt's
+own singular-test folder, distinct from the top-level pytest `tests/`), and keep
+`dbt/profiles.yml` **in-repo** rather than at `~/.dbt/profiles.yml`.
+Rationale: DuckDB's "connection info" is just a file path (`data/warehouse.duckdb`)
+— not a secret — so the usual reason to keep profiles.yml out of git doesn't apply
+here. Keeping it in-repo means neither partner has to do a manual per-machine setup
+step; it travels with the same git sync everything else relies on.
+Alternatives rejected: standard `~/.dbt/profiles.yml` — safer in general, but pure
+overhead for a project with no credentials to protect in that file.
+Consequences: Always invoke dbt with `--profiles-dir dbt` (and `--project-dir dbt`)
+from the repo root so the relative DuckDB path resolves. Revisit if we ever add a
+real warehouse with credentials (we won't, per D7).
+
+## D11. `region` as a derived dimension attribute (via a dbt seed)
+Date: 2026-11-11 | Status: Accepted
+Context: The question explicitly asks about "regions," but the star schema so far
+only carried `seller_state`/`seller_city` and `customer_state`/`customer_city` —
+state is too granular to be the "region" answer, and Olist has no region column.
+Decision: Add a hand-authored seed, `br_state_region_map.csv` (Brazil's 27 states
+mapped to the 5 official IBGE macro-regions: North, Northeast, Central-West,
+Southeast, South), loaded via `dbt seed` and joined into `dim_customer` and
+`dim_seller` to add a `region` attribute to each.
+Rationale: This is exactly what dbt seeds are for — static reference data that
+isn't pulled from any API or present in the source. Gives a direct, defensible
+answer to the "regions" part of the question instead of leaving it to be inferred
+from 27 states.
+Alternatives rejected: skipping "region" and answering only at the state level
+(technically meets the rubric, but weaker as a direct answer to the stated
+question); deriving region some other way (there is no other way — it's not in
+any source, it's geographic domain knowledge, hence a seed).
+Consequences: One more seed to maintain (27 rows, static, low risk of needing
+changes); `dim_customer`/`dim_seller` gain a `region` column from a left join on
+state code.
+
+## D12. Split Silver into staging + silver; split Gold into dimensions + facts
+Date: 2026-11-11 | Status: Accepted
+Context: The original scaffold had `models/staging/` and `models/marts/` only, with
+"staging" doing everything the rubric calls staging (rename, cast, standardize,
+dedup, flag invalid) in one layer. A partner's professional dbt practice uses four
+model folders: `staging` (1:1 to raw, rename + dedup only — raw accumulates every
+extraction batch, so the same natural key can reappear across batches and staging
+keeps latest-record-wins), `silver` (the actual conforming step), and `gold` split
+into `dimensions/` and `facts/`.
+Decision: Adopt this structure. `models/staging/` narrows to rename + dedup only
+(no joins, no business meaning). A new `models/silver/` layer takes over
+standardizing values, nulling placeholders, flagging invalid rows, and joins that
+attach only descriptive (non-business) attributes. `models/marts/` is replaced by
+`models/gold/dimensions/` and `models/gold/facts/`.
+Rationale: Matches our own "Silver conforms, Gold classifies" rule more precisely
+— the old single "staging" folder blurred technical cleanup with conforming joins.
+Splitting Gold by table kind (dimensions vs. facts) is purely for navigability as
+the mart grows. The rubric's "one staging table per source" requirement is still
+met by `models/staging/` alone; `silver/` is additional, not a substitute.
+Alternatives rejected: keeping one "staging" + one "marts" folder (simpler, but
+blurs the conform/classify distinction this project is trying to demonstrate);
+naming the middle layer `intermediate` (dbt's own common convention) instead of
+`silver` — rejected in favor of staying consistent with the medallion vocabulary
+already used throughout this project (D2).
+Consequences: The seller rolling-on-time-rate computation is split too: the rate
+itself (arithmetic, no threshold) lives in `silver/`; banding it into
+Good/Average/Poor (a real threshold) lives in `gold/dimensions/` as a feeder model
+for the SCD2 snapshot. `dbt_project.yml`'s `models:` config block gets a `silver:`
+and `gold:` entry alongside `staging:`.
+
+## D8. USD conversion via Frankfurter, as of the order date
+Date: 2026-11-__ | Status: Accepted
+Context: Amounts are in BRL; the question and dashboard are easier to read in USD.
+Decision: Convert `price`/`freight_value` to USD using the Frankfurter BRL→USD rate
+as of the order purchase date, carrying forward the last rate on non-trading days.
+Rationale: An as-of join is the correct way to attach a daily rate; never interpolate.
+Alternatives rejected: a single flat rate (wrong across the time range); interpolation
+(invented data).
+Consequences: Need a rates table keyed by date with carry-forward.
+
+## D9. "Late" definition
+Date: 2026-11-__ | Status: Accepted
+Context: Need an unambiguous late rule.
+Decision: Late = `order_delivered_customer_date::date > order_estimated_delivery_date`;
+NULL (unknown) when the order is not delivered.
+Rationale: Matches the customer-facing promise (estimated vs actual delivery).
+Alternatives rejected: using carrier date (that is the handoff, not customer delivery);
+counting undelivered orders as late (they are unknown, not late).
+Consequences: Undelivered orders are excluded from the late-rate denominator (or shown
+separately) — confirm against the question's intent.
