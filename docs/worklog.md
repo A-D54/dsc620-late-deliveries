@@ -68,3 +68,110 @@ arbitrary 50, not the oldest. Changed to `ORDER BY order_purchase_timestamp LIMI
 50` - now genuinely the 50 oldest orders. Matters beyond the proof: the real
 incremental watermark extraction (D6) depends on pulling rows in date order, not
 file order, so this is the habit to keep from here on.
+
+## 2026-11-11 (later still) — Proposal built as a Word doc
+
+**Where we are:** `docs/proposal.docx` built via `scripts/build_proposal_docx.py`
+(python-docx) — cover page (LAU logo, title, course, instructor, group members)
++ one-page body + Appendix A with real proof tables for all three sources (Olist
+50 oldest orders, 141 holidays, 84 FX rates). Verified visually by converting to
+PDF via Word COM automation (PowerShell) and rendering pages with PyMuPDF, since
+this machine has no Node/pandoc/LibreOffice (the docx skill's default toolchain)
+- Word itself + python-docx covers it instead. `docs/proposal.pdf` is a byproduct
+of that same conversion, kept alongside in case a PDF is wanted.
+
+**What's next / reminders for the user:**
+- Still unconfirmed: topic-claim email to the instructor actually sent, and the
+  Olist/Kaggle license line verified. Both are checklist items in
+  `docs/proposal_draft.md`, not yet checked off.
+- To change the proposal's content, edit `scripts/build_proposal_docx.py` and
+  re-run it - don't hand-edit the generated `docs/proposal.docx`, a re-run would
+  overwrite it.
+- Due 2026-11-14 23:59.
+
+## 2026-11-11 (corrected) — Two mistakes fixed on the proposal
+
+The first proposal.docx draft was wrong in two ways, caught by the user:
+1. **8 pages, not one.** The rubric says "one page." Rebuilt tight: cover page
+   (separate, standard practice) + exactly one content page (team, topic,
+   question/users, sources table, proof line, approach) - confirmed by
+   rendering to PDF and counting pages (now 2 total: cover + 1).
+2. **The Appendix A data tables proved nothing.** They were built by re-querying
+   already-extracted data and reformatting it into clean Word tables -
+   indistinguishable from hand-curating the same data into Excel and
+   screenshotting it. Real proof needs to show the actual command plus live
+   terminal output. Fixed: `scripts/build_proposal_docx.py` now expects real
+   screenshots in `docs/proposal_proof/screenshots/{olist,holidays,fx}.png`
+   (the user runs the extractors themselves, in their own terminal, and
+   screenshots the command + output) and embeds those images directly - no
+   more reformatted tables. Appendix is skipped gracefully until those files
+   exist.
+
+**Lesson for future deliverables (report, slides):** "proof of execution"
+always means a screenshot/printout of the actual run, never a re-rendering of
+the resulting data after the fact, however accurate. Re-apply this when
+building the final report's reliability section (re-run proof, row-count
+reconciliation).
+
+**What's next:** waiting on the user to run the three extractors in their own
+PowerShell session (venv activation hit the default script-execution policy -
+worked around by calling `.venv\Scripts\python.exe` directly instead of
+activating) and save screenshots to `docs/proposal_proof/screenshots/`, then
+re-run `scripts/build_proposal_docx.py` to add Appendix A for real.
+
+**Done:** user ran all three extractors and screenshotted them for real
+(PowerShell prompt + command + live output visible in each). `docs/proposal.docx`
+rebuilt with Appendix A now showing the actual screenshots - 4 pages total
+(cover + 1 content page + 2 pages of screenshots). Proposal content itself is
+confirmed one page. Still outstanding before submission: topic-claim email to
+the instructor, and the Olist/Kaggle license line - both still unconfirmed.
+
+## 2026-11-11 (restructured per user feedback)
+
+User asked for a second pass on `docs/proposal.docx`:
+- Reordered to match the project description's own structure: Team/Topic first,
+  then explicitly labeled **Question:** / **Who would ask it:** / **Answer
+  form:** (previously these were blended into one paragraph).
+- Sources table was unclear and factually wrong about keys - "Kaggle CSV ->
+  DuckDB operational store, SQL extraction by order date" told the reader
+  nothing, and every row said "No" for key needed. Fixed: Olist genuinely does
+  need a key (a free Kaggle account + personal API token to use the Kaggle
+  API) - only Nager.Date and Frankfurter are truly keyless (confirmed earlier
+  via direct `curl` tests, no auth headers). Rewrote "how we access it" as a
+  full plain-English sentence per source.
+- "Approach" was engineering shorthand (arrows, slash-separated jargon) - not
+  readable to an instructor. Rewritten as two real paragraphs in plain English.
+- Hit the same near-full-page blank-page bug as the first cover-page version:
+  `doc.add_page_break()` on a fresh paragraph can itself overflow to a new page
+  when the preceding content ends very close to the page bottom. Fixed the
+  same way: attach the break to the last real paragraph's own run
+  (`paragraph.add_run().add_break(WD_BREAK.PAGE)`) instead of a separate
+  `add_page_break()` call. Worth remembering if this happens again anywhere
+  else in the generated docs for this project.
+- Final layout: cover (1) + one content page (2) + 2 pages of screenshots
+  (3-4). Tuned font to 10pt and margins to 0.9in sides / 0.6in top-bottom to
+  fit everything on the single content page without crowding.
+
+## 2026-11-14 — Source links and Kaggle key wording fixed
+
+Two more corrections from the user, both legitimate:
+- The Source column's URLs were raw templated API endpoints
+  (`date.nager.at/api/v3/PublicHolidays`, `api.frankfurter.dev/v1`) - these
+  404 or dump bare JSON when a human actually clicks them, since they need
+  real path parameters to resolve. Fixed to the human-readable landing pages
+  the course PDF itself gives: `date.nager.at/Api` and `frankfurter.dev`.
+  Lesson: a "source URL" in a document meant for a human reader must be a
+  URL that human can actually open, not the technical endpoint the code
+  calls - those are different things and both have their place (endpoint in
+  the "how we access it" description, landing page as the clickable link).
+- The Kaggle "key needed" claim ("a free Kaggle account AND a personal API
+  token") overstated what's actually required - the user proved by manually
+  clicking Download in the browser (logged into a free account) that no
+  token is needed just to access the data. A token is only needed if *code*
+  does the download instead of a human clicking - which matters for the
+  Extraction rubric criterion but is a different claim. Fixed to be accurate
+  about which part needs what.
+- Hit the one-page overflow again after lengthening some cells; fixed for
+  good this time by reducing margins to 0.45in top/bottom and table font to
+  8pt, rather than continuing to trim wording cell-by-cell. Final: 4 pages
+  (cover + 1 content page + 2 screenshot pages).
