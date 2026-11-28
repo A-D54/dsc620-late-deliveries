@@ -1,5 +1,5 @@
--- Staging: 1:1 with raw_operational.products. Rename + light cleanup only —
--- no joins, no business meaning (category translation happens in silver).
+-- Staging: 1:1 with raw_operational.products. Rename + light cleanup only.
+-- No joins, no business meaning (category translation happens in silver).
 -- Dedup is a defensive no-op today (the raw load is a single full-refresh
 -- snapshot); once Track A's incremental extraction lands, this should order
 -- by the real extraction timestamp instead of the natural key itself.

@@ -46,7 +46,7 @@ def extract(years: list[int]) -> list[dict]:
 
 
 if __name__ == "__main__":
-    years = list(range(2015, 2025))  # 10 years - comfortably >=50 records
+    years = list(range(2015, 2025))  # 10 years: comfortably >=50 records
     records = extract(years)
     print(f"Pulled {len(records)} holiday records across {len(years)} years ({years[0]}-{years[-1]}).\n")
     for row in records[:50]:

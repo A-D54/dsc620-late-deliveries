@@ -18,26 +18,47 @@ Olist marketplace, and do public holidays make lateness worse?
 
 ## Architecture
 
-Bronze (raw files in `data/raw/`) → Silver (dbt staging models) → Gold (dbt marts,
-star schema) → Dash dashboard. One DuckDB file, three schemas: `raw_operational`,
-`staging`, `marts`. See [`CLAUDE.md`](CLAUDE.md) and [`docs/DESIGN.md`](docs/DESIGN.md)
-for the full design and the reasoning behind it.
+Bronze (raw files in `data/raw/`) to staging + silver (dbt, conform the data)
+to gold/dimensions + gold/facts (dbt, star schema) to the Dash dashboard. One
+DuckDB file (`data/warehouse.duckdb`), four schemas: `raw_operational`,
+`staging`, `silver`, `gold`. See [`CLAUDE.md`](CLAUDE.md) and
+[`docs/DESIGN.md`](docs/DESIGN.md) for the full design and the reasoning
+behind it.
 
 ## How to run
 
-> **Status: not yet runnable end to end.** This section will be filled in as the
-> pipeline is built.
+> **Status: partially runnable.** `run_pipeline.py` is still a stub (not
+> wired up yet, see `docs/tasks.md`), so for now run these steps directly.
+> Once that's done, this collapses to one command.
 
 ```bash
 pip install -r requirements.txt
-cp .env.example .env   # fill in your Kaggle credentials
-python run_pipeline.py
+cp .env.example .env   # fill in your own Kaggle API token: kaggle.com/settings
+
+# Extract: pulls real data into data/raw/ and loads Olist into DuckDB.
+# Deterministic: you get the same data regardless of who runs this or when.
+python -m src.extract.olist_db
+python -m src.extract.holidays_api
+python -m src.extract.fx_api
+
+# Transform + load: builds the star schema in data/warehouse.duckdb
+dbt build --project-dir dbt --profiles-dir dbt
+
 python dashboard/app.py
 ```
 
+`data/` is gitignored (rebuilt by re-running the above, never synced through
+git), so the first time you set this up you need to run the extraction
+steps yourself, even on a machine that already has the rest of the repo.
+For Olist specifically: if `data/raw/olist/*.csv` isn't already there and
+`KAGGLE_API_TOKEN` is set, the script downloads it automatically via the
+Kaggle API. Otherwise, download the dataset manually from
+[kaggle.com/datasets/olistbr/brazilian-ecommerce](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
+and extract the CSVs into `data/raw/olist/` yourself first.
+
 ## Screenshot
 
-> TODO — add once the dashboard exists.
+> TODO, add once the dashboard exists.
 
 ## Repository layout
 
@@ -60,5 +81,5 @@ Everything that keeps the two of us (and our AI tools, if used) in sync lives
 in the repo, not in chat: `CLAUDE.md` for the stable design, `docs/decisions.md`
 for dated decisions, `docs/worklog.md` for session-by-session progress, and
 `docs/tasks.md` for what's claimed and what's still open. Pull, read those,
-claim a task, do the work, log it, push — see `CLAUDE.md` §8 for the full
+claim a task, do the work, log it, push. See `CLAUDE.md` §8 for the full
 protocol.

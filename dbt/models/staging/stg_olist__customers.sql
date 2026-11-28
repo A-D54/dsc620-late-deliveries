@@ -1,5 +1,5 @@
 -- Staging: 1:1 with raw_operational.customers, at the RAW table's own grain
--- (one row per customer_id — Olist's per-order pseudo-customer-key, not the
+-- (one row per customer_id, Olist's per-order pseudo-customer-key, not the
 -- real customer). customer_unique_id is the actual repeat customer and is
 -- dim_customer's natural key per CLAUDE.md §5, but collapsing to that grain
 -- is a silver-layer decision (silver_customers), not staging's job.

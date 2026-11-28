@@ -1,4 +1,4 @@
-# Kept in-repo (unusual for dbt — profiles.yml normally lives in ~/.dbt/ since it
+# Kept in-repo (unusual for dbt, profiles.yml normally lives in ~/.dbt/ since it
 # can hold credentials) because DuckDB has none: `path` is just a file location,
 # not a secret. See docs/decisions.md D10 for the reasoning.
 #
