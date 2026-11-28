@@ -20,7 +20,10 @@ models:
   late_deliveries:
     staging:
       +materialized: view
+      +schema: staging
     silver:
       +materialized: view
+      +schema: silver
     gold:
       +materialized: table
+      +schema: gold
