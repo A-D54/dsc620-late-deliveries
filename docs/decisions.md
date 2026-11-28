@@ -261,3 +261,33 @@ Dec 5, full run-through and `v1.0` tag by Dec 6, report/slides/rehearsal
 Dec 6-8. If Track B falls behind, History is the first thing to drop to a
 "bonus attempt" (CLAUDE.md §6 already flags it as droppable; dbt + Scheduling
 alone satisfy the two-extension requirement).
+
+## D15. Date problems are flagged in silver_orders, and sparse months stay off the chart
+Date: 2026-11-28 | Status: Accepted | Written by Christ
+Context: Profiling the full Olist orders table before building silver_orders
+showed a few inconsistent rows. 8 orders have status delivered but no delivery
+date, and 6 canceled orders still have one. No order is delivered before it
+was bought, and no estimated date falls before the purchase date, so those two
+checks catch nothing today. Separately, the first chart showed that 2016-09 has
+3 delivered items, all late, which plots as a 100% late rate.
+Decision: silver_orders keeps every order and adds `is_delivered` (status is
+delivered and a delivery date exists) plus `date_issue`, a text column that
+names the problem and is null when the dates look fine. The four values are
+delivered_before_purchase, estimated_before_purchase,
+delivered_status_without_date and delivery_date_on_undelivered_status. The
+fact only treats an order as delivered when `is_delivered` is true, so the 14
+odd orders get NULL for is_late, days_late and delivery_days. On the dashboard,
+the monthly chart only plots months with at least 100 delivered items, and the
+table view under it shows every month.
+Rationale: Silver should clean up and label the data without applying business
+rules. Dropping rows here would hide them, and quarantine with a reason is the
+tests task, which is still to come. Months with a handful of items say
+nothing about delivery performance and would squash the real 1% to 18% range.
+Alternatives rejected: dropping the 14 rows in silver (silent loss, and the
+counts would no longer match staging); counting canceled orders with a
+delivery date as delivered (the customer never kept the order); a lower or
+higher minimum than 100 (100 was enough to remove the 2016 months and keep
+everything from 2016-10 onward).
+Consequences: Row counts stay the same from staging to silver (99,441). The
+quarantine step can read `date_issue` later to decide what to move out. The
+100 is a constant (`MIN_ITEMS_PER_MONTH`) in `dashboard/app.py`.
