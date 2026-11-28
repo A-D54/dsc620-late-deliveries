@@ -310,3 +310,60 @@ GitHub Actions cron, and the pytest tests for extraction and staging. Not
 pushed yet, waiting for Christ to say go.
 
 **Open questions:** none new. The Olist license line is still unverified.
+
+## 2026-11-28 (night), update by Christ: second slice of Track A is in
+
+Everything left in Track A is done: the incremental feed with a watermark and
+overlap window, the `run_log` table, the daily GitHub Actions workflow and
+the pytest tests. Same branch, `track-a/core-orders`, one small commit per
+step. Design reasoning is in `docs/decisions.md` D16.
+
+What changed in how the project works:
+- There is now a `raw` schema between the operational database and dbt.
+  `src/extract/olist_incremental.py` pulls orders and items by purchase date
+  into `raw.orders` and `raw.order_items` (upsert on `order_id`). The cutoff
+  moves 30 days per run and the last 7 days are pulled again as the overlap.
+  The watermark lives in `pipeline.watermark` in the same DuckDB file.
+- `stg_olist__orders` and `stg_olist__order_items` read from `raw` now.
+  Products, sellers and customers still read `raw_operational`, so Adam's
+  models did not change. One side effect: dbt needs `raw.orders` to exist, so
+  build models with `python run_pipeline.py`, not `dbt run` alone, at least
+  once first.
+- `run_pipeline.py` is real: it extracts, checks that extracted equals loaded
+  plus quarantined, runs `dbt seed`, `dbt run` and `dbt test`, writes a log and
+  a `pipeline.run_log` row, and returns 1 if anything fails (the failed run
+  still gets its row). Options: `--no-advance`, `--full`, `--cutoff-date`.
+- `.github/workflows/pipeline.yml` runs it daily at 05:17 UTC and caches
+  `data/warehouse.duckdb` between runs so the watermark survives.
+
+Proof it works, on the full data: `python scripts/prove_idempotency.py` runs
+the pipeline with `--full`, then again with `--no-advance`, and compares seven
+tables from raw to the fact. All seven have the same row counts and the same
+content hash after the second run (99,441 orders, 112,650 items). The output
+is saved in `docs/proof/idempotency_run.txt`. dbt: 51 steps pass (42 tests).
+pytest: 17 pass, and I checked they can fail by breaking the upsert for a
+moment (4 went red).
+
+Not done, and you should know:
+- The workflow has not run on GitHub yet. Scheduled workflows only run from
+  the default branch, and it needs a `KAGGLE_API_TOKEN` repository secret
+  (Settings, Secrets and variables, Actions). After the merge, start it once by
+  hand from the Actions tab to see it work, and check that the cache restores
+  on the second run.
+- `rows_quarantined` is always 0. Nothing is moved to a quarantine table yet,
+  that is part of the joint tests task. `silver_orders.date_issue` is ready to
+  drive it.
+- The two API extractors are not in `run_pipeline.py`. Their date ranges depend
+  on what `stg_holidays` and `stg_fx` need, so that is for the integration step.
+- The simulation loads orders as whole rows, so an order bought before the
+  cutoff but delivered after it already shows its delivery date. Noted in D16.
+- Real data has almost no orders in Nov and Dec 2016, so a few runs in a row
+  early on pull nearly nothing. That is the data, not a bug.
+
+For Adam, still open from before: the `br_state_region_map` seed lands in the
+`main` schema and `is_brazil_holiday` goes into `dim_date.sql`. For the
+integration step (Dec 1 to 2): add your tables to `TABLES` in
+`scripts/prove_idempotency.py` so the proof covers them too.
+
+**Next:** open the PR from `track-a/core-orders` for Adam to review, then the
+joint integration of the remaining keys into `fact_order_item`.
