@@ -39,7 +39,7 @@ exists in `CLAUDE.md` / `docs/DESIGN.md` / `docs/decisions.md`.
 - [ ] pytest tests for the extraction/staging path
 
 ## Track B — supporting dimensions + both APIs — Adam
-- [ ] `stg_olist__products`, `stg_olist__sellers`, `stg_olist__customers`
+- [x] `stg_olist__products`, `stg_olist__sellers`, `stg_olist__customers`
 - [ ] `silver_products` (+ category translation)
 - [ ] `silver_sellers` / `silver_customers` (+ region seed join)
 - [ ] `dim_product`, `dim_customer`, `dim_seller` (static first, no SCD2 yet)

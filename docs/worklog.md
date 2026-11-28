@@ -235,3 +235,38 @@ that was actually my own work experience, not Christ's. Corrected to avoid
 either of us getting tripped up explaining it in Q&A.
 
 **Next:** both of us pull, read `docs/tasks.md`, and start on our own track.
+
+## 2026-11-28 (later still) — Branching workflow + first real dbt models
+
+Switched the default branch to `main` (was `master`), and set up branch
+protection so merges to `main` need review - Christ gets a hard block since
+GitHub never allows self-approval on your own PR. Started Track B on
+`track-b/dimensions` rather than committing straight to `main` going forward.
+
+Built the first real dbt models in the project: `stg_olist__products`,
+`stg_olist__sellers`, `stg_olist__customers`, plus `_sources.yml` (declaring
+`raw_operational` once, with every table either track will need, to avoid
+both of us needing to edit the same source block later) and a schema.yml
+with unique/not_null tests on each natural key. This was also the first time
+`dbt run` actually executed in this project - it worked (profiles.yml's path
+resolution concern from Milestone 0 is resolved), but it surfaced a real bug:
+models landed in DuckDB's default `main` schema instead of `staging`,
+contradicting our own D7/D12 schema-per-layer decision. Fixed with the
+standard dbt `generate_schema_name` override (use the custom schema name
+exactly, no target-schema prefix) plus `+schema:` config per layer in
+`dbt_project.yml`. Re-ran - models now land in `staging.*` correctly.
+
+Row counts matched the extraction proof exactly (32,951 products, 3,095
+sellers, 99,441 customers) - no loss or duplication. All 8 dbt tests pass.
+
+Noted but deliberately deferred: `customers` has both `customer_id`
+(Olist's per-order pseudo-key) and `customer_unique_id` (the real repeat
+customer, already decided as `dim_customer`'s natural key per CLAUDE.md §5).
+Staging stays at the raw table's native grain (`customer_id`); collapsing to
+`customer_unique_id` is `silver_customers`' job, not staging's.
+
+Also gitignored `dbt/.user.yml` (dbt's own auto-generated local tracking
+file, created on first run - not project config).
+
+**Next:** `silver_products` (+ category translation), `silver_sellers` /
+`silver_customers` (+ region seed join, + the customer_unique_id collapse).

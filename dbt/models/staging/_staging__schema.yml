@@ -1,0 +1,35 @@
+version: 2
+
+models:
+  - name: stg_olist__products
+    description: 1:1 staging over raw_operational.products.
+    columns:
+      - name: product_id
+        tests:
+          - unique
+          - not_null
+
+  - name: stg_olist__sellers
+    description: 1:1 staging over raw_operational.sellers.
+    columns:
+      - name: seller_id
+        tests:
+          - unique
+          - not_null
+      - name: seller_state
+        tests:
+          - not_null
+
+  - name: stg_olist__customers
+    description: >
+      1:1 staging over raw_operational.customers, at the raw table's own
+      grain (one row per customer_id). Not yet collapsed to customer_unique_id
+      — that happens in silver_customers.
+    columns:
+      - name: customer_id
+        tests:
+          - unique
+          - not_null
+      - name: customer_unique_id
+        tests:
+          - not_null
