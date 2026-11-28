@@ -1,4 +1,4 @@
--- Staging: 1:1 with raw_operational.sellers. Rename only — region (derived
+-- Staging: 1:1 with raw_operational.sellers. Rename only, region (derived
 -- from seller_state via the br_state_region_map seed) and the SCD2 on_time
 -- tier both happen later (silver / gold), not here.
 

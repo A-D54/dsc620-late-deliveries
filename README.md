@@ -37,7 +37,7 @@ python dashboard/app.py
 
 ## Screenshot
 
-> TODO — add once the dashboard exists.
+> TODO, add once the dashboard exists.
 
 ## Repository layout
 
@@ -60,5 +60,5 @@ Everything that keeps the two of us (and our AI tools, if used) in sync lives
 in the repo, not in chat: `CLAUDE.md` for the stable design, `docs/decisions.md`
 for dated decisions, `docs/worklog.md` for session-by-session progress, and
 `docs/tasks.md` for what's claimed and what's still open. Pull, read those,
-claim a task, do the work, log it, push — see `CLAUDE.md` §8 for the full
+claim a task, do the work, log it, push. See `CLAUDE.md` §8 for the full
 protocol.

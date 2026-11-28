@@ -4,37 +4,37 @@
 
 ## 2026-11-11
 
-Scaffolded the repo — folder layout from `CLAUDE.md`, stub files
+Scaffolded the repo: folder layout from `CLAUDE.md`, stub files
 (`run_pipeline.py`, `dashboard/app.py`, `README.md`). Decided on the warehouse
 engine: DuckDB only, one file, three schemas (`raw_operational`, `staging`,
-`marts`) — see `docs/decisions.md` D7. Added the full dbt project structure
+`marts`). See `docs/decisions.md` D7. Added the full dbt project structure
 (`dbt_project.yml`, `profiles.yml` in-repo, `seeds/`, `snapshots/`, `macros/`,
-dbt's own `tests/`) — see D10. Added a `region` attribute to
+dbt's own `tests/`). See D10. Added a `region` attribute to
 `dim_customer`/`dim_seller` via a hand-authored state→region seed, since the
-question asks about regions and state/city alone didn't answer that — see D11.
-Also restructured `dbt/models/` from a flat `staging`/`marts` into four layers
-— `staging` (1:1 rename+dedup), `silver` (conform: standardize/null/flag/join
-descriptive attrs), `gold/dimensions`, `gold/facts` — matching the dbt
-layering one of us uses at work. See `docs/decisions.md` D12. No real
+question asks about regions and state/city alone didn't answer that. See D11.
+Also restructured `dbt/models/` from a flat `staging`/`marts` into four
+layers: `staging` (1:1 rename+dedup), `silver` (conform: standardize/null/
+flag/join descriptive attrs), `gold/dimensions`, `gold/facts`, matching the
+dbt layering one of us uses at work. See `docs/decisions.md` D12. No real
 extraction/transform/load code written yet; not yet committed.
 
-**Next:** Milestone 0 — prove all three sources by pulling ≥50 real records
+**Next:** Milestone 0: prove all three sources by pulling ≥50 real records
 from each with code (Olist via DuckDB SQL, Nager.Date, Frankfurter), for the
 proposal due 2026-11-14 23:59. Then finalize and submit the one-page proposal.
 
 **Open questions:**
 - Confirm the topic-claim email (T8) actually went out to the instructor.
 - `is_late` handling for undelivered orders (NULL vs excluded from the
-  denominator) — still open, see `docs/DESIGN.md` §12 and `docs/decisions.md` D9.
-- Olist dataset license line — verify before submission.
+  denominator), still open. See `docs/DESIGN.md` §12 and `docs/decisions.md` D9.
+- Olist dataset license line: verify before submission.
 
-## 2026-11-11 (later) — Milestone 0 complete
+## 2026-11-11 (later): Milestone 0 complete
 
-All three sources proven with real code, real output —
+All three sources proven with real code, real output from
 `src/extract/{manifest,holidays_api,fx_api,olist_db}.py`. Results:
 - Nager.Date: 141 Brazil holiday records, 2015-2024.
 - Frankfurter: 84 daily BRL->USD rates, 2023-01-01 to 2023-05-01.
-- Olist: all 9 tables loaded into DuckDB (`raw_operational` schema) — 99,441
+- Olist: all 9 tables loaded into DuckDB (`raw_operational` schema), 99,441
   orders, 112,650 order items, 32,951 products, 3,095 sellers, 99,441 customers.
 
 Proof printouts saved to `docs/proposal_proof/*.txt`. Raw responses saved
@@ -43,7 +43,7 @@ untouched under `data/raw/` with a manifest entry per pull
 (171MB incl. CSVs and the DuckDB file) out of git.
 
 Kaggle auth turned out to be a single `KAGGLE_API_TOKEN` (not the legacy
-username+key) — see `docs/decisions.md` D13. For this run the dataset zip was
+username+key). See `docs/decisions.md` D13. For this run the dataset zip was
 downloaded manually (token wasn't generated yet); the loader itself
 (CSV -> DuckDB) is fully code-driven, and later runs will use the token via
 the Kaggle API.
@@ -51,59 +51,59 @@ the Kaggle API.
 **Next:**
 - Finish the proposal: team names/IDs, confirm the topic-claim email was sent,
   verify the Olist license line, export to a one-page PDF. Due 2026-11-14 23:59.
-- Then Milestone 2 (`CLAUDE.md` §7): one source end-to-end — `stg_orders`/
+- Then Milestone 2 (`CLAUDE.md` §7): one source end-to-end, `stg_orders`/
   `stg_order_items` -> `silver_orders` -> minimal `fact_order_item` + `dim_date`
   -> one Dash chart.
 
 **Open questions:** same as above, plus: should `KAGGLE_API_TOKEN` get
 exercised for real (vs. relying on the manual zip) before final submission,
 to have a clean answer for "how did you actually get this data" in Q&A?
-(Leaning yes — cheap to do once both of us need the data, and it's the
+(Leaning yes: it's cheap to do once both of us need the data, and it's the
 literal grading criterion "code-driven" for extraction.)
 
 **Caught and fixed:** the Olist proof query was `LIMIT 50` with no
-`ORDER BY` - checked the date range of the result (2017-01-23 to 2018-08-09,
+`ORDER BY`. Checked the date range of the result (2017-01-23 to 2018-08-09,
 scattered across almost the full 2016-09-04..2018-10-17 table range) and
 confirmed it was returning an arbitrary 50, not the oldest. Changed to
-`ORDER BY order_purchase_timestamp LIMIT 50` - now genuinely the 50 oldest
+`ORDER BY order_purchase_timestamp LIMIT 50`, now genuinely the 50 oldest
 orders. Matters beyond the proof: the real incremental watermark extraction
 (D6) depends on pulling rows in date order, not file order, so this is the
 habit to keep from here on.
 
-## 2026-11-11 (later still) — Proposal built as a Word doc
+## 2026-11-11 (later still): Proposal built as a Word doc
 
 `docs/proposal.docx` built via `scripts/build_proposal_docx.py`
-(python-docx) — cover page (LAU logo, title, course, instructor, group
+(python-docx), cover page (LAU logo, title, course, instructor, group
 members) + one-page body + Appendix A with proof tables for all three
 sources (Olist 50 oldest orders, 141 holidays, 84 FX rates). Verified
 visually by converting to PDF via Word COM automation (PowerShell) and
 rendering pages with PyMuPDF, since this machine has no Node/pandoc/
-LibreOffice — Word itself plus python-docx covers it instead.
+LibreOffice; Word itself plus python-docx covers it instead.
 `docs/proposal.pdf` is a byproduct of that same conversion, kept alongside.
 
 **Next / reminders:**
 - Still unconfirmed: topic-claim email to the instructor actually sent, and
   the Olist/Kaggle license line verified.
 - To change the proposal's content, edit `scripts/build_proposal_docx.py` and
-  re-run it - don't hand-edit the generated `docs/proposal.docx`, a re-run
+  re-run it. Don't hand-edit the generated `docs/proposal.docx`; a re-run
   would overwrite it.
 - Due 2026-11-14 23:59.
 
-## 2026-11-11 (corrected) — Two mistakes fixed on the proposal
+## 2026-11-11 (corrected): Two mistakes fixed on the proposal
 
 Caught two problems with the first `proposal.docx` draft:
 1. **8 pages, not one.** The rubric says "one page." Rebuilt tight: cover
    page (separate, standard practice) + exactly one content page (team,
-   topic, question/users, sources table, proof line, approach) - confirmed
+   topic, question/users, sources table, proof line, approach); confirmed
    by rendering to PDF and counting pages (now 2 total: cover + 1).
 2. **The Appendix A data tables proved nothing.** They were built by
    re-querying already-extracted data and reformatting it into clean Word
-   tables - indistinguishable from hand-curating the same data into Excel and
+   tables, indistinguishable from hand-curating the same data into Excel and
    screenshotting it. Real proof needs to show the actual command plus live
    terminal output. Fixed: `scripts/build_proposal_docx.py` now expects real
    screenshots in `docs/proposal_proof/screenshots/{olist,holidays,fx}.png`
    (run the extractors in a real terminal and screenshot the command +
-   output) and embeds those images directly - no more reformatted tables.
+   output) and embeds those images directly: no more reformatted tables.
    Appendix is skipped gracefully until those files exist.
 
 **Lesson for later deliverables (report, slides):** "proof of execution"
@@ -113,17 +113,17 @@ building the final report's reliability section (re-run proof, row-count
 reconciliation).
 
 **Next:** run the three extractors in a real PowerShell session (venv
-activation hit the default script-execution policy - worked around by
+activation hit the default script-execution policy; worked around by
 calling `.venv\Scripts\python.exe` directly instead of activating) and save
 screenshots to `docs/proposal_proof/screenshots/`, then re-run
 `scripts/build_proposal_docx.py` to add Appendix A for real.
 
 **Done:** ran all three extractors and screenshotted them for real
 (PowerShell prompt + command + live output visible in each). `docs/proposal.docx`
-rebuilt with Appendix A now showing the actual screenshots - 4 pages total
+rebuilt with Appendix A now showing the actual screenshots, 4 pages total
 (cover + 1 content page + 2 pages of screenshots). Proposal content itself is
 confirmed one page. Still outstanding before submission: topic-claim email to
-the instructor, and the Olist/Kaggle license line - both still unconfirmed.
+the instructor, and the Olist/Kaggle license line, both still unconfirmed.
 
 ## 2026-11-11 (restructured)
 
@@ -131,14 +131,14 @@ Took a second pass on `docs/proposal.docx`:
 - Reordered to match the project description's own structure: Team/Topic
   first, then explicitly labeled **Question:** / **Who would ask it:** /
   **Answer form:** (previously these were blended into one paragraph).
-- Sources table was unclear and factually wrong about keys - "Kaggle CSV ->
+- Sources table was unclear and factually wrong about keys: "Kaggle CSV ->
   DuckDB operational store, SQL extraction by order date" told the reader
   nothing, and every row said "No" for key needed. Fixed: Olist genuinely
   does need a key (a free Kaggle account + personal API token to use the
-  Kaggle API) - only Nager.Date and Frankfurter are truly keyless (confirmed
+  Kaggle API); only Nager.Date and Frankfurter are truly keyless (confirmed
   via direct `curl` tests, no auth headers). Rewrote "how we access it" as a
   full plain-English sentence per source.
-- "Approach" was engineering shorthand (arrows, slash-separated jargon) - not
+- "Approach" was engineering shorthand (arrows, slash-separated jargon), not
   readable to an instructor. Rewritten as two real paragraphs in plain English.
 - Hit the same near-full-page blank-page bug as the first cover-page version:
   `doc.add_page_break()` on a fresh paragraph can itself overflow to a new
@@ -151,23 +151,23 @@ Took a second pass on `docs/proposal.docx`:
   (3-4). Tuned font to 10pt and margins to 0.9in sides / 0.6in top-bottom to
   fit everything on the single content page without crowding.
 
-## 2026-11-14 — Source links and Kaggle key wording fixed
+## 2026-11-14, Source links and Kaggle key wording fixed
 
 Two more corrections, both legitimate:
 - The Source column's URLs were raw templated API endpoints
-  (`date.nager.at/api/v3/PublicHolidays`, `api.frankfurter.dev/v1`) - these
+  (`date.nager.at/api/v3/PublicHolidays`, `api.frankfurter.dev/v1`); these
   404 or dump bare JSON when actually clicked, since they need real path
   parameters to resolve. Fixed to the human-readable landing pages the
   course PDF itself gives: `date.nager.at/Api` and `frankfurter.dev`.
   Lesson: a "source URL" in a document meant for a human reader must be a
   URL that human can actually open, not the technical endpoint the code
-  calls - those are different things and both have their place (endpoint in
+  calls; those are different things and both have their place (endpoint in
   the "how we access it" description, landing page as the clickable link).
 - The Kaggle "key needed" claim ("a free Kaggle account AND a personal API
-  token") overstated what's actually required - proved by manually clicking
+  token") overstated what's actually required: proved by manually clicking
   Download in the browser (logged into a free account) that no token is
   needed just to access the data. A token is only needed if *code* does the
-  download instead of a human clicking - which matters for the Extraction
+  download instead of a human clicking, which matters for the Extraction
   rubric criterion but is a different claim. Fixed to be accurate about
   which part needs what.
 - Hit the one-page overflow again after lengthening some cells; fixed for
@@ -177,12 +177,12 @@ Two more corrections, both legitimate:
 
 Sent the proposal to the instructor the same day, ahead of the 23:59 deadline.
 
-## 2026-11-28 — Picking back up, repo not yet pushed
+## 2026-11-28: Picking back up, repo not yet pushed
 
 Two weeks since the proposal went out. Status check: nothing committed since
 the Nov 14 fixes (3 commits total, all local, no GitHub remote yet).
 Milestone 2 (the actual pipeline beyond extraction) hasn't started. Final
-submission (tagged repo + report + slides) is due 2026-12-08 09:00 - 10 days
+submission (tagged repo + report + slides) is due 2026-12-08 09:00, 10 days
 out from here.
 
 Created the private GitHub repo (`dsc620-late-deliveries`) and wired it up as
@@ -190,13 +190,13 @@ Created the private GitHub repo (`dsc620-late-deliveries`) and wired it up as
 added `.vscode/`/`.idea/` to `.gitignore` before the first push, for a cleaner
 repo. Instructor will be added as a collaborator once we have a username.
 
-**Next:** push `master`, then start Milestone 2 for real - `stg_orders` /
+**Next:** push `master`, then start Milestone 2 for real: `stg_orders` /
 `stg_order_items` -> `silver_orders` -> a minimal `fact_order_item` + `dim_date`
 -> one Dash chart. Given the timeline, worth reassessing whether the History
 extension stays in scope or drops to "bonus attempt" (CLAUDE.md §6 already
 flags this as the droppable one).
 
-## 2026-11-28 (later) — Formalized the two-person handoff protocol
+## 2026-11-28 (later): Formalized the two-person handoff protocol
 
 Added `docs/tasks.md`: a claim-before-you-start checklist seeded from
 `CLAUDE.md` §7's build order, broken into Milestones 2-7 plus a carried-over
@@ -209,37 +209,37 @@ one-paragraph "picking this up cold" note at the top of the file so anyone
 README now points to the same four files under a short "Working together"
 section, and has the real team names filled in instead of placeholders.
 
-**Next:** actually start Milestone 2 - claim a task in `docs/tasks.md` first.
+**Next:** claim a task in `docs/tasks.md` first, then actually start Milestone 2.
 
-## 2026-11-28 (later) — Split the remaining work into two tracks
+## 2026-11-28 (later): Split the remaining work into two tracks
 
 Planned out how the two of us split Milestones 2-7 with 10 days left. Two
 tracks converging once at the fact table rather than splitting by milestone
-number - see `docs/decisions.md` D14 for the full reasoning. Short version:
+number. See `docs/decisions.md` D14 for the full reasoning. Short version:
 
-- **Track A (Christ):** core order pipeline - orders/items staging+silver,
+- **Track A (Christ):** core order pipeline, orders/items staging+silver,
   base `dim_date`, minimal `fact_order_item`, first Dash chart, then
   incremental watermark + `run_log` + GitHub Actions scheduling.
 - **Track B (Adam):** the other three dimensions (+ region, + unknown-member
   rows), both APIs (holidays, FX, carry-forward, as-of USD conversion), then
   the History/SCD2 extension, then the remaining two Dash charts.
 - **Integration point (~Dec 1-2, joint):** wire `fact_order_item`'s
-  remaining FKs together - the one place both of us touch the same file, so
-  do it together instead of in parallel.
+  remaining FKs together. This is the one place both of us touch the same
+  file, so do it together instead of in parallel.
 
 Rewrote `docs/tasks.md` with the actual timeline (target dates through
 Dec 8) and claimed each task under the right name per track. Also fixed a
 misattribution while in `docs/decisions.md`: D12 credited the
-staging/silver/gold layering to "a partner's professional dbt practice" -
-that was actually my own work experience, not Christ's. Corrected to avoid
+staging/silver/gold layering to "a partner's professional dbt practice".
+That was actually my own work experience, not Christ's. Corrected to avoid
 either of us getting tripped up explaining it in Q&A.
 
 **Next:** both of us pull, read `docs/tasks.md`, and start on our own track.
 
-## 2026-11-28 (later still) — Branching workflow + first real dbt models
+## 2026-11-28 (later still): Branching workflow + first real dbt models
 
 Switched the default branch to `main` (was `master`), and set up branch
-protection so merges to `main` need review - Christ gets a hard block since
+protection so merges to `main` need review. Christ gets a hard block since
 GitHub never allows self-approval on your own PR. Started Track B on
 `track-b/dimensions` rather than committing straight to `main` going forward.
 
@@ -248,16 +248,16 @@ Built the first real dbt models in the project: `stg_olist__products`,
 `raw_operational` once, with every table either track will need, to avoid
 both of us needing to edit the same source block later) and a schema.yml
 with unique/not_null tests on each natural key. This was also the first time
-`dbt run` actually executed in this project - it worked (profiles.yml's path
+`dbt run` actually executed in this project. It worked (profiles.yml's path
 resolution concern from Milestone 0 is resolved), but it surfaced a real bug:
 models landed in DuckDB's default `main` schema instead of `staging`,
 contradicting our own D7/D12 schema-per-layer decision. Fixed with the
 standard dbt `generate_schema_name` override (use the custom schema name
 exactly, no target-schema prefix) plus `+schema:` config per layer in
-`dbt_project.yml`. Re-ran - models now land in `staging.*` correctly.
+`dbt_project.yml`. Re-ran: models now land in `staging.*` correctly.
 
 Row counts matched the extraction proof exactly (32,951 products, 3,095
-sellers, 99,441 customers) - no loss or duplication. All 8 dbt tests pass.
+sellers, 99,441 customers): no loss or duplication. All 8 dbt tests pass.
 
 Noted but deliberately deferred: `customers` has both `customer_id`
 (Olist's per-order pseudo-key) and `customer_unique_id` (the real repeat
@@ -266,7 +266,7 @@ Staging stays at the raw table's native grain (`customer_id`); collapsing to
 `customer_unique_id` is `silver_customers`' job, not staging's.
 
 Also gitignored `dbt/.user.yml` (dbt's own auto-generated local tracking
-file, created on first run - not project config).
+file, created on first run, not project config).
 
 **Next:** `silver_products` (+ category translation), `silver_sellers` /
 `silver_customers` (+ region seed join, + the customer_unique_id collapse).

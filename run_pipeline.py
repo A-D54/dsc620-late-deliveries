@@ -1,6 +1,6 @@
 """One command: extract -> transform -> test -> load.
 
-Stub only for now — each phase logs a placeholder line. Real logic lands as the
+Stub only for now: each phase logs a placeholder line. Real logic lands as the
 pipeline is built (see CLAUDE.md section 7 for the build order).
 
 Run with: python run_pipeline.py
