@@ -1,9 +1,10 @@
--- Staging: 1:1 with raw_operational.orders. Rename and dedup only.
+-- Staging: 1:1 with raw.orders (the incremental extract, see D16). Rename and
+-- dedup only, keeping the most recently loaded row per order_id (pattern 3.1).
 -- Timestamps already load as TIMESTAMP, so no casts are needed. Status
 -- cleanup and date sanity flags happen later, in silver_orders.
 
 with source as (
-    select * from {{ source('raw_operational', 'orders') }}
+    select * from {{ source('raw', 'orders') }}
 ),
 
 deduped as (
@@ -11,7 +12,7 @@ deduped as (
         *,
         row_number() over (
             partition by order_id
-            order by order_purchase_timestamp desc
+            order by _loaded_at desc
         ) as _rn
     from source
 )
