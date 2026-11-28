@@ -291,3 +291,43 @@ everything from 2016-10 onward).
 Consequences: Row counts stay the same from staging to silver (99,441). The
 quarantine step can read `date_issue` later to decide what to move out. The
 100 is a constant (`MIN_ITEMS_PER_MONTH`) in `dashboard/app.py`.
+
+## D16. Incremental feed: a raw schema, a watermark table and a moving cutoff
+Date: 2026-11-28 | Status: Accepted | Written by Christ
+Context: D6 says to simulate a daily feed, but dbt was reading
+`raw_operational` directly, and `olist_db.py` reloads that whole schema on
+every run. With that setup a watermark would not limit anything, because every
+model could already see every order.
+Decision: `raw_operational` stays the store's operational database (full
+dump, never touched by the pipeline). A new extraction step,
+`src/extract/olist_incremental.py`, pulls from it with SQL into a new `raw`
+schema, only for the two tables that grow over time: `raw.orders` and
+`raw.order_items`. Each run takes orders with a purchase timestamp from
+`watermark - overlap_days` up to the end of the cutoff date. The cutoff
+moves forward by `advance_days` each run (default 30, capped at the last order
+date), which is what simulates new orders arriving. The watermark is the latest
+purchase timestamp loaded so far. The load is an upsert on `order_id`: the
+rows already in `raw` for the pulled orders are deleted and re-inserted in
+one transaction, and the items of those orders are replaced the same way. The
+state lives in the same DuckDB file, in `pipeline.watermark`, and every run
+writes one row to `pipeline.run_log`. `stg_olist__orders` and
+`stg_olist__order_items` now read from `raw`. Products, sellers and customers
+still read `raw_operational`, so Adam's staging models are unchanged.
+Rationale: Puts a real extraction step between the source and the models, so
+the watermark, overlap and cutoff actually decide what the warehouse sees.
+Re-pulling the overlap days replaces identical rows, so running twice at the
+same cutoff gives the same tables. Keeping state inside the warehouse file
+means it travels with the data, including in the scheduled GitHub Actions run.
+Alternatives rejected: append-only raw with dedup in staging only (the raw row
+counts would grow on every re-run, which makes the idempotency proof harder to
+show); a JSON state file (separate from the data it describes, easy to get out
+of sync); cutting the data off inside dbt with a variable (hides the extraction
+step the rubric asks for).
+Consequences: dbt now needs `raw.orders` to exist, so models must be built by
+`run_pipeline.py` (or after one extraction run). Orders are loaded as complete
+rows, so an order bought before the cutoff but delivered after it already shows
+its delivery date. Real feeds would not know that yet, and we accept the
+simplification. The scheduled run starts on a clean machine, so the workflow
+caches `data/warehouse.duckdb` between runs to keep the watermark. A fresh
+start (no watermark) loads the first `advance_days` of orders, and
+`--full` catches up to the last order in one run.
