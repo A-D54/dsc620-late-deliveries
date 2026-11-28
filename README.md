@@ -18,27 +18,29 @@ Olist marketplace, and do public holidays make lateness worse?
 
 ## Architecture
 
-Bronze (raw files in `data/raw/`) → Silver (dbt staging models) → Gold (dbt marts,
-star schema) → Dash dashboard. One DuckDB file (`data/warehouse.duckdb`) with the
-schemas `raw_operational` (the store's database), `raw` (incremental extract),
-`staging`, `silver`, `gold`, and `pipeline` (watermark and `run_log`). See [`CLAUDE.md`](CLAUDE.md) and [`docs/DESIGN.md`](docs/DESIGN.md)
-for the full design and the reasoning behind it.
+Bronze (raw files in `data/raw/`) to staging + silver (dbt, conform the data)
+to gold/dimensions + gold/facts (dbt, star schema) to the Dash dashboard. One
+DuckDB file (`data/warehouse.duckdb`) with the schemas `raw_operational` (the
+store's database), `raw` (incremental extract), `staging`, `silver`, `gold` and
+`pipeline` (watermark and `run_log`). See [`CLAUDE.md`](CLAUDE.md) and
+[`docs/DESIGN.md`](docs/DESIGN.md) for the full design and the reasoning
+behind it.
 
 ## How to run
 
-> **Status:** the order pipeline runs end to end. The product, customer and
-> seller dimensions, the two APIs and the other charts are still being added.
+> **Status:** the order pipeline runs end to end with one command. The two
+> APIs (holidays, FX), the seller history and the other charts are still being
+> added, see `docs/tasks.md`.
 
 ```bash
 pip install -r requirements.txt
-cp .env.example .env   # put your Kaggle API token in KAGGLE_API_TOKEN
+cp .env.example .env   # fill in your own Kaggle API token: kaggle.com/settings
 python run_pipeline.py
 python dashboard/app.py
 ```
 
 Each run moves a simulated cutoff date forward by 30 days, so a new slice of
-orders arrives, and re-pulls the last 7 days as an overlap (decision D16).
-The first run downloads Olist from Kaggle; later runs reuse the database.
+orders arrives, and re-pulls the last 7 days as an overlap (decision D20).
 
 ```bash
 python run_pipeline.py --no-advance   # same cutoff again, changes nothing
@@ -52,9 +54,20 @@ with a non-zero code if a step or a dbt test fails. A GitHub Actions workflow
 (`.github/workflows/pipeline.yml`) runs it daily and needs a `KAGGLE_API_TOKEN`
 repository secret.
 
+`data/` is gitignored (rebuilt by re-running the above, never synced through
+git), so the first time you set this up on a machine, `run_pipeline.py` loads
+Olist for you. If `data/raw/olist/*.csv` isn't already there and
+`KAGGLE_API_TOKEN` is set, it downloads the dataset via the Kaggle API.
+Otherwise, download it manually from
+[kaggle.com/datasets/olistbr/brazilian-ecommerce](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
+and extract the CSVs into `data/raw/olist/` yourself first.
+
+The holiday and FX extractors (`python -m src.extract.holidays_api`,
+`python -m src.extract.fx_api`) are not part of `run_pipeline.py` yet.
+
 ## Screenshot
 
-> TODO — add once the dashboard exists.
+> TODO, add once the dashboard exists.
 
 ## Repository layout
 
@@ -77,5 +90,5 @@ Everything that keeps the two of us (and our AI tools, if used) in sync lives
 in the repo, not in chat: `CLAUDE.md` for the stable design, `docs/decisions.md`
 for dated decisions, `docs/worklog.md` for session-by-session progress, and
 `docs/tasks.md` for what's claimed and what's still open. Pull, read those,
-claim a task, do the work, log it, push — see `CLAUDE.md` §8 for the full
+claim a task, do the work, log it, push. See `CLAUDE.md` §8 for the full
 protocol.

@@ -1,10 +1,10 @@
-# DSC 620 Data Engineering Project — Engineering Reference
+# DSC 620 Data Engineering Project: Engineering Reference
 
 > **Picking this up cold (including via an AI coding assistant)? Read in this
 > order:** this file, then `docs/DESIGN.md`, then `docs/decisions.md`, then
 > the latest entry in `docs/worklog.md`, then `docs/tasks.md` to see what's
 > claimed and what's open. Don't start on anything in `tasks.md` without
-> claiming it there first — see §8.
+> claiming it there first. See §8.
 >
 > Our working reference for this project: read this first, then
 > `docs/DESIGN.md` for the detailed design and `docs/decisions.md` for the
@@ -12,9 +12,9 @@
 >
 > It lays out the **data-engineering patterns** we're following (medallion
 > layering, SCD2, star-schema modeling, idempotent/incremental loading,
-> data-quality gates, dbt conventions) — standard practice (Kimball
+> data-quality gates, dbt conventions), standard practice (Kimball
 > dimensional modeling + the Databricks medallion architecture + dbt
-> conventions) — and maps each one onto this specific project.
+> conventions), and maps each one onto this specific project.
 
 ---
 
@@ -59,7 +59,7 @@ layers the rubric demands (raw / staging / warehouse):
 | Rubric term | Medallion name | What it is here | Rule |
 |---|---|---|---|
 | raw layer | **Bronze** | `data/raw/` files + a `manifest` (source, URL/query, time, record count) | **Never edited.** Extracted exactly as received. |
-| staging layer | **Silver** | dbt `models/staging/` + `models/silver/` (two dbt layers, one medallion tier — see below) | **Conforms** the data (make it correct and consistent) |
+| staging layer | **Silver** | dbt `models/staging/` + `models/silver/` (two dbt layers, one medallion tier; see below) | **Conforms** the data (make it correct and consistent) |
 | modeled warehouse | **Gold** | dbt `models/gold/dimensions/` + `models/gold/facts/`: the star schema (1 fact + its dimensions) in DuckDB | **Classifies** the data (business rules, derived fields) |
 
 Governing principle: **"Silver conforms, Gold classifies."** If every consumer
@@ -68,19 +68,19 @@ label), it belongs in Silver. If it depends on a business rule or threshold
 (`is_late`, a performance tier, a holiday flag), it belongs in Gold.
 
 **Silver is itself two dbt layers**, one job each, mirroring standard practice (the
-rubric's "one staging table per source" is still satisfied by the first of the two
-— the second is additional, not a substitute):
-- `models/staging/` — strictly 1:1 with one raw source table. Rename, light type
+rubric's "one staging table per source" is still satisfied by the first of the
+two; the second is additional, not a substitute):
+- `models/staging/`, strictly 1:1 with one raw source table. Rename, light type
   casts, and dedup on the natural key (latest-record-wins, pattern 3.1). No joins,
   no business meaning.
-- `models/silver/` — the actual "conform" step: standardize values, turn
+- `models/silver/`, the actual "conform" step: standardize values, turn
   placeholders into nulls, flag invalid rows, and joins that attach only
   *descriptive* attributes (e.g. the category-translation join, or the `region`
-  seed join onto sellers/customers) — never a business threshold.
+  seed join onto sellers/customers), never a business threshold.
 
 **Gold is split by table kind**, purely for navigability as the mart grows:
 `models/gold/dimensions/` (`dim_date`, `dim_product`, `dim_customer`, `dim_seller`,
-plus the `int_seller_on_time_tier` feeder — see 3.7) and `models/gold/facts/`
+plus the `int_seller_on_time_tier` feeder; see 3.7) and `models/gold/facts/`
 (`fact_order_item`).
 
 Naming note for the dbt extension: dbt's own house style is `staging` / `marts`
@@ -126,7 +126,7 @@ key so overlap re-pulls update, not duplicate.
 to that cutoff (and re-pulls the last N days as the overlap). This makes the
 required "incremental extraction with a saved watermark and overlap window" real,
 and it pairs with the Scheduling extension (3.10).
-**How it is built (update by Christ, 2026-11-28, see D16).** `src/extract/olist_incremental.py`
+**How it is built (update by Christ, 2026-11-28, see D20).** `src/extract/olist_incremental.py`
 pulls from `raw_operational` with SQL into a `raw` schema (`raw.orders`,
 `raw.order_items`, each row with `_loaded_at`), as an upsert on `order_id`. The
 watermark and cutoff are saved in `pipeline.watermark` and every run writes
@@ -167,7 +167,7 @@ failure is a real bug, not background noise).
 `19000101` in the fact's date-key derivation. Consumers filter `where key = '-1'` to
 surface data-quality issues.
 
-### 3.7 SCD2 dimension — the **History** extension
+### 3.7 SCD2 dimension: the **History** extension
 **Pattern.** A Type-2 slowly changing dimension keeps history: each version of a
 natural key is its own row with `effective_from` / `effective_to` / `is_current`,
 and a **surrogate key = hash(natural_key, effective_from)**. A fact joins to the
@@ -178,7 +178,7 @@ left join dim_seller d
   and f.order_date >= d.effective_from
   and (f.order_date < d.effective_to or d.effective_to is null)
 ```
-**Apply — important design note.** Olist's raw dimensions are **static** (a seller's
+**Apply (important design note).** Olist's raw dimensions are **static** (a seller's
 state never changes in the dump), so SCD2 on a raw attribute would never produce a
 second version and the extension would be hollow. Instead, SCD2 a **derived, as-of
 attribute**: give `dim_seller` an `on_time_tier` (Good / Average / Poor) computed
@@ -192,10 +192,10 @@ concept, NOT SCD2. SCD2 is for the descriptive dimension.)
 
 **Implementation.** Split the computation across two layers, per "Silver conforms,
 Gold classifies": `models/silver/silver_seller_rolling_on_time_rate.sql` computes
-each seller's rolling on-time rate (arithmetic only, no threshold — every consumer
+each seller's rolling on-time rate (arithmetic only, no threshold; every consumer
 would agree on this number regardless of purpose, so it's Silver). Then
 `models/gold/dimensions/int_seller_on_time_tier.sql` bands that rate into
-`on_time_tier` (Good/Average/Poor) — a real business threshold, hence Gold. Use
+`on_time_tier` (Good/Average/Poor), a real business threshold, hence Gold. Use
 dbt's native **snapshot** feature (`dbt/snapshots/`) rather than hand-rolling the
 versioning logic: the snapshot targets `int_seller_on_time_tier`, using the
 `timestamp`/`check` strategy so dbt auto-generates `dbt_valid_from`/`dbt_valid_to`
@@ -206,20 +206,20 @@ genuinely changes.
 
 ### 3.8 Data quality: tests on every run + quarantine + row-count reconciliation
 **Pattern.** Tests run on **every** pipeline run, each with a **severity**:
-- `stop` — abort the run (e.g. duplicate primary key, broken referential integrity).
-- `quarantine` — move the failing rows to a `quarantine` table **with a reason**,
+- `stop`: abort the run (e.g. duplicate primary key, broken referential integrity).
+- `quarantine`: move the failing rows to a `quarantine` table **with a reason**,
   never silently drop them, and continue.
-- `warn` — log and continue.
+- `warn`: log and continue.
 Test families: unique key, not-null, accepted values, **relationships** (FK), value
 ranges, row-count. The pipeline reports **rows extracted / loaded / quarantined**
 and the numbers must reconcile.
 **Apply.** At least 8 tests for a pair, including a relationships test. Examples:
 unique (`order_id`,`order_item_id`); not-null order/seller/product keys; accepted
 values on `order_status`; relationship fact→`dim_seller`/`dim_product`/`dim_date`;
-range on `delivery_days` (quarantine negatives / absurd values — delivered before
+range on `delivery_days` (quarantine negatives / absurd values: delivered before
 purchased, estimated dates in the far future); `price`/`freight_value` >= 0.
 
-### 3.9 dbt conventions — the **dbt** extension
+### 3.9 dbt conventions: the **dbt** extension
 **Pattern.** Transformations and tests ARE a dbt project:
 - Staging models over sources use `{{ source(...) }}`; everything downstream uses
   `{{ ref(...) }}`. Never hardcode table names.
@@ -230,25 +230,25 @@ purchased, estimated dates in the far future); `price`/`freight_value` >= 0.
 - Tests live in YAML next to the models (`unique`, `not_null`, `accepted_values`,
   `relationships`), plus a few custom SQL tests for the range/quarantine logic
   (reusable range checks, e.g. "non-negative", live as generic test macros in
-  `dbt/macros/`; one-off checks live as singular SQL files in `dbt/tests/` — note
+  `dbt/macros/`; one-off checks live as singular SQL files in `dbt/tests/`. Note
   this is dbt's own tests folder, distinct from the top-level `tests/` which holds
   pytest unit tests).
 - Layer folders: `models/staging/`, `models/marts/` (+ optional `models/intermediate/`).
 - `dbt/seeds/`: hand-authored static reference data that isn't pulled from any API.
   Concretely: `br_state_region_map.csv` (Brazil's 27 states mapped to their 5
   official macro-regions), loaded via `dbt seed` and joined into `dim_customer` /
-  `dim_seller` to give them a real `region` attribute — this is what actually
+  `dim_seller` to give them a real `region` attribute. This is what actually
   answers the "...and regions..." part of the question; state/city alone don't.
 - `dbt/snapshots/`: the History extension's SCD2 mechanism (see 3.7).
 - `dbt/profiles.yml` kept **in-repo** (not the dbt default of `~/.dbt/profiles.yml`)
-  since DuckDB's connection info is just a file path, not a secret — see D10.
+  since DuckDB's connection info is just a file path, not a secret. See D10.
 **Apply.** The whole Transform + Test phase becomes the dbt project, so this one
 extension also satisfies large parts of the required scope. **Decision (2026-11-11,
-see `docs/decisions.md` D7): DuckDB only** — one file (`data/warehouse.duckdb`),
+see `docs/decisions.md` D7): DuckDB only**, one file (`data/warehouse.duckdb`),
 three schemas (`raw_operational`, `staging`, `marts`), `dbt-duckdb` adapter. No
 Postgres server to install or keep in sync across the two partners' machines.
 
-### 3.10 Scheduling + a run-log table — the **Scheduling** extension
+### 3.10 Scheduling + a run-log table: the **Scheduling** extension
 **Pattern.** The pipeline runs automatically on a schedule (GitHub Actions `cron`),
 and **every run writes a row to a `run_log` table**: start, end, rows in, rows
 loaded, rows quarantined, status.
@@ -315,7 +315,7 @@ on each machine). Everything else travels via git.
 
 ## 5. The data model (concrete star schema)
 
-**Fact:** `fact_order_item` — grain: one order item.
+**Fact:** `fact_order_item`. Grain: one order item.
 - Keys: `order_id` (degenerate), `order_item_id` (degenerate), `seller_key`
   (SCD2 → `dim_seller`), `product_key` → `dim_product`, `customer_key` →
   `dim_customer`, `purchase_date_key` / `estimated_date_key` /
@@ -325,14 +325,14 @@ on each machine). Everything else travels via git.
 - Flags/attributes: `is_late`, `is_delivered`, `order_status`.
 
 **Dimensions:**
-- `dim_seller` — **SCD2** on derived `on_time_tier` (3.7). Natural key `seller_id`;
+- `dim_seller`: **SCD2** on derived `on_time_tier` (3.7). Natural key `seller_id`;
   static attrs `seller_state`, `seller_city`, `seller_region` (via the
   `br_state_region_map` seed).
-- `dim_product` — `product_id`, `product_category_name` (English via the
+- `dim_product`: `product_id`, `product_category_name` (English via the
   translation table), size/weight bands.
-- `dim_customer` — `customer_unique_id`, `customer_state`, `customer_city`,
+- `dim_customer`: `customer_unique_id`, `customer_state`, `customer_city`,
   `customer_region` (via the `br_state_region_map` seed).
-- `dim_date` — the date spine with `is_weekend`, `is_brazil_holiday` (Nager.Date),
+- `dim_date`: the date spine with `is_weekend`, `is_brazil_holiday` (Nager.Date),
   month/quarter/year. Includes the `19000101` unknown member.
 
 **Business rules (Gold):**
@@ -352,7 +352,7 @@ on each machine). Everything else travels via git.
 - **History / SCD2** (bonus): §3.7. `dim_seller` on derived `on_time_tier`.
 
 If time is tight near the deadline, History is the one to downgrade to a "bonus
-attempt" — dbt + Scheduling already satisfy the two-extension requirement.
+attempt". dbt + Scheduling already satisfy the two-extension requirement.
 
 ---
 
@@ -373,8 +373,8 @@ attempt" — dbt + Scheduling already satisfy the two-extension requirement.
 
 ## 8. Working conventions in this repo (read every session)
 
-This is a two-person project, and the repo — not a chat transcript, not
-either of our memories — is the only thing that actually syncs between us.
+This is a two-person project, and the repo (not a chat transcript, not
+either of our memories) is the only thing that actually syncs between us.
 Same protocol every session, for both of us:
 
 1. **`git pull` before touching anything.**
@@ -382,7 +382,7 @@ Same protocol every session, for both of us:
    `docs/decisions.md` entries since you last looked, and `docs/tasks.md` to
    see what's claimed.
 3. **Claim your task** in `docs/tasks.md` (put your name on it) before
-   starting, so we don't duplicate work. Commit and push the claim — don't
+   starting, so we don't duplicate work. Commit and push the claim; don't
    just say it, write it down.
 4. **Log real decisions as you make them**, not batched at the end: a dated
    entry in `docs/decisions.md` (context, decision, rationale, alternatives
@@ -391,6 +391,10 @@ Same protocol every session, for both of us:
 5. **Before you stop:** append one `docs/worklog.md` entry (where we are /
    what's next / open questions), check off or update your `tasks.md` line,
    commit under your own name with a real message, push.
+
+Writing style in this repo: plain prose, no em dashes. Use a period, comma,
+colon or semicolon instead, whichever actually fits the sentence. Applies to
+every doc and comment here, by either of us.
 
 Other hard rules:
 - **Secrets:** API keys/tokens live only in `.env` (gitignored). `.env.example`
@@ -404,9 +408,10 @@ Other hard rules:
 
 ## 9. A note on sourcing
 
-The patterns above are standard, publicly documented data-engineering practice
-— Kimball's dimensional modeling, the Databricks medallion architecture, and
-dbt's own conventions — not anything specific to a particular company. Where
+The patterns above are standard, publicly documented data-engineering
+practice: Kimball's dimensional modeling, the Databricks medallion
+architecture, and dbt's own conventions. None of it is specific to a
+particular company. Where
 the staging/silver/gold layering was inspired by how one of us structures
 things at work, we've kept the write-up here to the general pattern only, with
 no actual business rules or proprietary logic carried over from that job.

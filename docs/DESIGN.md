@@ -1,4 +1,4 @@
-# DESIGN.md — DSC 620 Late Deliveries Pipeline
+# DESIGN.md: DSC 620 Late Deliveries Pipeline
 
 > Living design spec. `CLAUDE.md` holds the stable plan and patterns; this file
 > holds the evolving detail and the profiling findings. Update it as the design
@@ -20,7 +20,7 @@ amplify it, to target interventions.
 - Tables we use: `orders`, `order_items`, `products`,
   `product_category_name_translation`, `sellers`, `customers`.
   (Not needed for the core question: `order_payments`, `order_reviews`,
-  `geolocation` — pull only if a chart needs them; payments fan out, so never join
+  `geolocation`, pull only if a chart needs them; payments fan out, so never join
   at item grain without aggregating.)
 - Key date columns on `orders`: `order_purchase_timestamp`,
   `order_approved_at`, `order_delivered_carrier_date`,
@@ -61,10 +61,10 @@ Diagram: `docs/architecture.png` (TODO).
   advance a `cutoff_date` each run so a new slice of orders "arrives".
 - **APIs:** idempotent full pulls (holidays per year; FX for the needed date range).
   Save raw JSON untouched to `data/raw/` with the manifest entry.
-- **Manifest:** per source — name, URL/query, timestamp, record count.
+- **Manifest:** per source, name, URL/query, timestamp, record count.
 
 ## 5. Star schema
-**Fact:** `fact_order_item` — **grain: one row per order item** (`order_id`,
+**Fact:** `fact_order_item`, **grain: one row per order item** (`order_id`,
 `order_item_id`). Stated reason: lateness must be attributable to the seller and
 product on each item; order grain would lose multi-seller orders.
 - FKs: `seller_key` (SCD2 → `dim_seller`), `product_key`, `customer_key`,
@@ -74,16 +74,16 @@ product on each item; order grain would lose multi-seller orders.
   `days_late`. Flag: `is_late` (boolean, NULL if not delivered).
 
 **Dimensions:**
-- `dim_seller` — SCD2 on derived `on_time_tier` (§7). NK `seller_id`; attrs
+- `dim_seller`, SCD2 on derived `on_time_tier` (§7). NK `seller_id`; attrs
   `seller_state`, `seller_city`, `seller_region` (via the `br_state_region_map`
-  seed — Brazil's 27 states mapped to 5 official macro-regions; this is what
+  seed, Brazil's 27 states mapped to 5 official macro-regions; this is what
   actually answers "...and regions..." in the question, since state/city alone
   are too granular to be useful).
-- `dim_product` — `product_id`, `product_category_name_english` (via translation
+- `dim_product`, `product_id`, `product_category_name_english` (via translation
   table), weight/size bands (TODO decide bands).
-- `dim_customer` — `customer_unique_id`, `customer_state`, `customer_city`,
+- `dim_customer`, `customer_unique_id`, `customer_state`, `customer_city`,
   `customer_region` (via the same seed).
-- `dim_date` — date spine over the order range; `is_weekend`, `is_brazil_holiday`,
+- `dim_date`, date spine over the order range; `is_weekend`, `is_brazil_holiday`,
   month/quarter/year; includes the `19000101` unknown member.
 - Unknown-member `-1` row in every dim.
 
@@ -120,9 +120,9 @@ Olist dimensions are static, so SCD2 uses a **derived, as-of** attribute:
 - **Implementation:** split across layers (Silver conforms, Gold classifies).
   `silver_seller_rolling_on_time_rate.sql` computes the rate (arithmetic only).
   `gold/dimensions/int_seller_on_time_tier.sql` bands it into the tier (the
-  threshold — Gold). A dbt **snapshot** (`dbt/snapshots/`) targets that feeder
+  threshold, Gold). A dbt **snapshot** (`dbt/snapshots/`) targets that feeder
   model, using the `timestamp`/`check` strategy so dbt auto-generates
-  `dbt_valid_from`/`dbt_valid_to`. Not hand-rolled SQL — this is dbt's native
+  `dbt_valid_from`/`dbt_valid_to`. Not hand-rolled SQL. This is dbt's native
   SCD2 mechanism.
 
 ## 8. Data quality (tests + quarantine)
@@ -137,38 +137,38 @@ Every run; each test has a severity (`stop` / `quarantine` / `warn`). Target ≥
 - Row-count reconciliation per run: extracted / loaded / quarantined must add up.
 
 ## 9. dbt project structure
-Four model layers (two dbt folders implement the one medallion "Silver" tier — see
+Four model layers (two dbt folders implement the one medallion "Silver" tier, see
 `CLAUDE.md` §2 for the full rationale):
 
-- `models/staging/` — 1:1 per raw source table, rename + dedup only (no joins, no
+- `models/staging/`: 1:1 per raw source table, rename + dedup only (no joins, no
   business meaning): `stg_olist__orders.sql`, `...__order_items.sql`,
   `...__products.sql`, `...__sellers.sql`, `...__customers.sql`,
   `...__product_category_translation.sql`; `stg_holidays.sql`; `stg_fx.sql`.
-- `models/silver/` — conform: standardize values, null out placeholders, flag
+- `models/silver/`: conform: standardize values, null out placeholders, flag
   invalid rows, join in descriptive (non-business) attributes:
   `silver_products.sql` (+ English category name), `silver_sellers.sql` /
   `silver_customers.sql` (+ `region` via the seed), `silver_orders.sql`
   (standardized dates, invalid-sequence flags), `silver_fx_rates.sql`
-  (carry-forward fill for weekend/holiday gaps — a technical fill, not a business
+  (carry-forward fill for weekend/holiday gaps, a technical fill, not a business
   rule), `silver_seller_rolling_on_time_rate.sql` (rolling rate only, no banding).
-- `models/gold/dimensions/` — business classification + final shape:
+- `models/gold/dimensions/`: business classification + final shape:
   `dim_date.sql`, `dim_product.sql`, `dim_customer.sql`, `dim_seller.sql` (built
   from the snapshot below), and the feeder model
   `int_seller_on_time_tier.sql` (bands the silver rolling rate into
-  Good/Average/Poor — the actual threshold, hence Gold not Silver).
-- `models/gold/facts/` — `fact_order_item.sql`.
-- `seeds/br_state_region_map.csv` — Brazil state → region lookup, loaded via
+  Good/Average/Poor, the actual threshold, hence Gold not Silver).
+- `models/gold/facts/`: `fact_order_item.sql`.
+- `seeds/br_state_region_map.csv`: Brazil state to region lookup, loaded via
   `dbt seed`, joined in at the silver layer for `*_region`.
-- `snapshots/seller_on_time_tier_snapshot.sql` — dbt snapshot over
+- `snapshots/seller_on_time_tier_snapshot.sql`: dbt snapshot over
   `int_seller_on_time_tier`, the SCD2 mechanism for the History extension.
-- `macros/` — reusable generic tests (e.g. a "non-negative" test reused across
+- `macros/`: reusable generic tests (e.g. a "non-negative" test reused across
   `price` and `freight_value`).
 - Tests in YAML beside models (`unique`, `not_null`, `accepted_values`,
   `relationships`) + custom SQL tests for ranges/quarantine, as generic test
   macros (reusable) or singular tests in `dbt/tests/` (one-off).
 - `source()` for raw, `ref()` everywhere else.
 - `profiles.yml` lives in-repo at `dbt/profiles.yml` (not `~/.dbt/`) since DuckDB's
-  connection info is just a file path, not a secret — see `decisions.md` D10.
+  connection info is just a file path, not a secret. See `decisions.md` D10.
 
 ## 10. Scheduling (extension)
 - GitHub Actions `cron` (daily) runs `python run_pipeline.py`.
@@ -187,5 +187,5 @@ Answers the question. ≥ 3 charts, ≥ 2 callbacks (TODO finalize):
 - Warehouse engine: DuckDB vs Postgres (see decision D7).
 - Exact `on_time_tier` thresholds and rolling window.
 - How much Olist history to load (keep volume small; a slice is fine).
-- `is_late` handling for undelivered orders (NULL vs excluded) — confirm with the
+- `is_late` handling for undelivered orders (NULL vs excluded), confirm with the
   question's intent.

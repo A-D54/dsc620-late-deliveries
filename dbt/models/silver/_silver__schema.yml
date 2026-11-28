@@ -23,3 +23,32 @@ models:
                   - estimated_before_purchase
                   - delivered_status_without_date
                   - delivery_date_on_undelivered_status
+
+  - name: silver_products
+    description: Products conformed with English category name (with fallbacks).
+    columns:
+      - name: product_id
+        tests:
+          - unique
+          - not_null
+      - name: product_category_name_english
+        tests:
+          - not_null
+
+  - name: silver_sellers
+    description: Sellers conformed with a derived region attribute.
+    columns:
+      - name: seller_id
+        tests:
+          - unique
+          - not_null
+
+  - name: silver_customers
+    description: >
+      Customers collapsed to the customer_unique_id grain (the real repeat
+      customer), with a derived region attribute.
+    columns:
+      - name: customer_unique_id
+        tests:
+          - unique
+          - not_null

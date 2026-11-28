@@ -5,7 +5,7 @@ Two steps:
 1. Download the dataset CSVs from Kaggle (if not already present under
    data/raw/olist/), untouched, via the Kaggle API (KAGGLE_API_TOKEN from .env).
 2. Load each CSV into DuckDB (data/warehouse.duckdb), schema `raw_operational`,
-   one table per CSV, replacing the table each run (full extraction - re-running
+   one table per CSV, replacing the table each run (full extraction; re-running
    never duplicates rows, it just reloads the same raw files).
 
 Run with: python -m src.extract.olist_db
@@ -56,9 +56,7 @@ def load_into_duckdb() -> dict[str, int]:
     row_counts: dict[str, int] = {}
     csv_files = sorted(RAW_DIR.glob("*.csv"))
     if not csv_files:
-        raise RuntimeError(
-            f"No CSVs found under {RAW_DIR} - did the download step run?"
-        )
+        raise RuntimeError(f"No CSVs found under {RAW_DIR}. Did the download step run?")
 
     for csv_path in csv_files:
         table_name = csv_path.stem.replace("olist_", "").replace("_dataset", "")

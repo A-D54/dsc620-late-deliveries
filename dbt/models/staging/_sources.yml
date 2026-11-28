@@ -3,7 +3,7 @@ version: 2
 sources:
   - name: raw_operational
     description: >
-      The store's simulated operational database — Olist CSVs loaded as-is
+      The store's simulated operational database, Olist CSVs loaded as-is
       into DuckDB. Not our raw/Bronze layer; this is the source system we
       extract from (see CLAUDE.md §1, §2). Only the tables we actually use
       are declared here (see docs/DESIGN.md §2.1 for why order_payments,
@@ -20,7 +20,7 @@ sources:
   - name: raw
     description: >
       Orders and order items as extracted by src/extract/olist_incremental.py
-      (decision D16). Only the rows up to the current cutoff are here, and each
+      (decision D20). Only the rows up to the current cutoff are here, and each
       row carries _loaded_at. Built by run_pipeline.py, not by dbt.
     schema: raw
     tables:

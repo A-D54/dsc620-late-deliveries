@@ -1,10 +1,10 @@
 """Build docs/proposal.docx: a cover page + a genuine ONE-PAGE proposal body,
 plus (once screenshots exist) an appendix of real terminal screenshots proving
-each source was pulled by code - not reformatted data tables, which prove
+each source was pulled by code, not reformatted data tables, which prove
 nothing about how the data was obtained.
 
 One-off authoring script, not part of the pipeline itself. Makes no network
-calls and reads no data directly - proof is entirely via screenshots you take
+calls and reads no data directly; proof is entirely via screenshots you take
 yourself of the extractors actually running.
 
 Run with: python scripts/build_proposal_docx.py
@@ -131,9 +131,9 @@ def build_proposal_body(doc: Document) -> None:
 
     labeled_paragraph(
         doc, "Team",
-        ", ".join(f"{n} (ID: {i})" for n, i in TEAM) + " — pair project",
+        ", ".join(f"{n} (ID: {i})" for n, i in TEAM) + ", pair project",
     )
-    labeled_paragraph(doc, "Topic", "T8 — An online store's late deliveries (from the catalogue)")
+    labeled_paragraph(doc, "Topic", "T8, An online store's late deliveries (from the catalogue)")
 
     labeled_paragraph(doc, "Question", QUESTION)
     labeled_paragraph(
@@ -141,7 +141,7 @@ def build_proposal_body(doc: Document) -> None:
         "An operations or logistics lead at the marketplace, who wants to know "
         "exactly where lateness is concentrated (which product categories, "
         "which sellers, which customer regions) and whether public holidays "
-        "make it worse, so they can target fixes - coaching specific sellers, "
+        "make it worse, so they can target fixes: coaching specific sellers, "
         "or planning extra delivery capacity around holiday periods."
     )
     labeled_paragraph(
@@ -166,7 +166,7 @@ def build_proposal_body(doc: Document) -> None:
                 "treat as the store's own internal operational database. Our "
                 "code then queries that database with SQL, pulling orders "
                 "ordered by their purchase date.",
-                "Yes - a free Kaggle account to download; a personal API "
+                "Yes: a free Kaggle account to download; a personal API "
                 "token is only needed to automate the download via code "
                 "instead of a manual click",
                 "Static historical snapshot (2016-2018); we simulate a daily "
@@ -201,7 +201,7 @@ def build_proposal_body(doc: Document) -> None:
     add_heading(doc, "Proof (≥ 50 real records pulled by code, per source)")
     doc.add_paragraph(
         "See the attached screenshots (Appendix A): each one shows the exact "
-        "command we ran and its live terminal output - Olist (99,441 orders "
+        "command we ran and its live terminal output: Olist (99,441 orders "
         "loaded, the 50 oldest shown), Nager.Date (141 holidays, 2015-2024), "
         "Frankfurter (84 daily rates). Every raw response is also saved "
         "untouched under data/raw/, together with a log entry recording "
@@ -214,7 +214,7 @@ def build_proposal_body(doc: Document) -> None:
         "each source exactly as it comes and store it untouched, alongside a "
         "log of what was pulled and when. Second, we clean and organize the "
         "raw data: we standardize formats, remove duplicate records, and "
-        "join the different tables together - for example, attaching the "
+        "join the different tables together, for example attaching the "
         "correct seller, product, and delivery dates to each ordered item. "
         "Third, we load the cleaned data into a final, purpose-built "
         "database: one central table holds every ordered item, connected to "
@@ -230,9 +230,9 @@ def build_proposal_body(doc: Document) -> None:
         "duplicate data. We also track each seller's on-time performance "
         "over time, to see whether an unreliable seller was already "
         "trending that way when the order was placed. To meet the "
-        "project's requirements we use two required extensions - managing "
+        "project's requirements we use two required extensions: managing "
         "and testing our transformations with dbt, and scheduling the "
-        "pipeline to run daily - plus a bonus extension keeping this "
+        "pipeline to run daily, plus a bonus extension keeping this "
         "seller-reliability history. We also run automated data-quality "
         "checks every run, setting aside any failing row with a clear "
         "reason instead of deleting it. Finally, we present our findings "
@@ -240,7 +240,7 @@ def build_proposal_body(doc: Document) -> None:
         "command."
     )
     # Attach the break to this paragraph's own run (not a new empty
-    # paragraph) - when content ends very close to the page bottom, a
+    # paragraph). When content ends very close to the page bottom, a
     # separate doc.add_page_break() paragraph can itself overflow to a new
     # page, leaving a stray blank page before the real break takes effect.
     last_p.add_run().add_break(WD_BREAK.PAGE)
@@ -278,7 +278,7 @@ def main() -> None:
     print(f"Wrote {OUT_PATH}")
     if not had_appendix:
         print(
-            f"No screenshots found in {SCREENSHOT_DIR} yet - appendix skipped. "
+            f"No screenshots found in {SCREENSHOT_DIR} yet; appendix skipped. "
             "Save olist.png / holidays.png / fx.png there and re-run."
         )
 

@@ -27,3 +27,7 @@ models:
     gold:
       +materialized: table
       +schema: gold
+
+seeds:
+  late_deliveries:
+    +schema: staging

@@ -1,4 +1,4 @@
--- Staging: 1:1 with raw.orders (the incremental extract, see D16). Rename and
+-- Staging: 1:1 with raw.orders (the incremental extract, see D20). Rename and
 -- dedup only, keeping the most recently loaded row per order_id (pattern 3.1).
 -- Timestamps already load as TIMESTAMP, so no casts are needed. Status
 -- cleanup and date sanity flags happen later, in silver_orders.

@@ -1,4 +1,4 @@
-# decisions.md — DSC 620 Late Deliveries Pipeline
+# decisions.md: DSC 620 Late Deliveries Pipeline
 
 > Dated decision log (ADR-style). Append a new entry when a real choice is made;
 > do not rewrite old ones. When a decision changes the design, also update
@@ -18,14 +18,14 @@ Consequences: <what this commits us to>
 
 ---
 
-## D1. Topic 8 — online store late deliveries
+## D1. Topic 8: online store late deliveries
 Date: 2026-11-__ | Status: Accepted
 Context: Pair project; had to pick one topic from the catalogue (first come, first
 served).
 Decision: Topic 8, "An online store's late deliveries" (Olist + holidays API + FX API).
 Rationale: A real relational source with keys/FKs, a natural star schema, a real
-watermark-extraction story, and joins that can multiply rows — the richest topic for
-practicing the engineering, and the closest to a production lakehouse workflow.
+watermark-extraction story, and joins that can multiply rows: the richest topic
+for practicing the engineering, and the closest to a production lakehouse workflow.
 Alternatives rejected: others in the catalogue were thinner on relational modeling /
 incremental extraction.
 Consequences: Three sources of two types; pair-scope requirements apply.
@@ -67,7 +67,7 @@ without losing a required extension.
 
 ## D5. History via a derived `on_time_tier` on `dim_seller`
 Date: 2026-11-__ | Status: Accepted
-Context: Olist's raw dimensions are static — SCD2 on a raw attribute (e.g. seller
+Context: Olist's raw dimensions are static, SCD2 on a raw attribute (e.g. seller
 state) would never produce a second version, making the extension hollow.
 Decision: SCD2 `dim_seller` on a derived `on_time_tier` computed from the seller's
 rolling on-time rate as orders accumulate over the incremental loads.
@@ -92,12 +92,12 @@ no-op (hollow extension).
 Consequences: Need a persisted cutoff/watermark; upsert on `order_id` so overlap
 re-pulls update rather than duplicate.
 
-## D7. Warehouse engine — DuckDB only
+## D7. Warehouse engine: DuckDB only
 Date: 2026-11-11 | Status: Accepted
 Context: The star schema must load into SQLite, DuckDB or Postgres, with a dbt
 adapter. The Topic 8 catalog entry says to load Olist into "PostgreSQL or SQLite" as
 the operational database, while the general rubric allows DuckDB for the final
-warehouse — these can be the same engine or two separate ones.
+warehouse. These can be the same engine or two separate ones.
 Decision: One DuckDB file for everything, with three schemas: `raw_operational`
 (simulates the Olist operational store), `staging`, `marts`. No Postgres server.
 Rationale: No server to install or keep running on either machine; nothing beyond
@@ -106,28 +106,29 @@ is the lightest adapter; DuckDB handles both the "SQL against an operational sto
 step and the analytical marts fine at this project's scale (a few thousand rows).
 Schema separation inside one engine still tells the "operational DB -> analytical
 warehouse" story the rubric wants.
-Alternatives rejected: Postgres (operational) + DuckDB (marts) split — more literal
+Alternatives rejected: Postgres (operational) + DuckDB (marts) split, more literal
 match to the catalog wording, but adds a second thing (a running Postgres server)
 that must be set up and kept in sync on two machines, for no real benefit at this
-scale. Postgres only — same server overhead, plus `dbt-postgres` instead of the
-lighter `dbt-duckdb`. SQLite — weaker analytics/dbt story.
+scale. Postgres only: same server overhead, plus `dbt-postgres` instead of
+the lighter `dbt-duckdb`. SQLite: weaker analytics/dbt story.
 Consequences: `data/warehouse.duckdb` lives under `data/` (gitignored, rebuilt by
 re-running the pipeline). dbt profile targets `dbt-duckdb` against that file.
 
-## D10. Full dbt project structure, profiles.yml kept in-repo
+## D10. Full dbt project structure: profiles.yml kept in-repo
 Date: 2026-11-11 | Status: Accepted
 Context: The initial scaffold only had `dbt/models/`. A real dbt project also uses
 `seeds/`, `snapshots/`, `macros/`, its own `tests/`, `dbt_project.yml` and
-`profiles.yml` — the last of which normally lives outside the repo (`~/.dbt/`)
+`profiles.yml`, the last of which normally lives outside the repo (`~/.dbt/`)
 since it can hold connection secrets.
 Decision: Add `dbt/seeds/`, `dbt/snapshots/`, `dbt/macros/`, `dbt/tests/` (dbt's
 own singular-test folder, distinct from the top-level pytest `tests/`), and keep
 `dbt/profiles.yml` **in-repo** rather than at `~/.dbt/profiles.yml`.
-Rationale: DuckDB's "connection info" is just a file path (`data/warehouse.duckdb`)
-— not a secret — so the usual reason to keep profiles.yml out of git doesn't apply
-here. Keeping it in-repo means neither partner has to do a manual per-machine setup
+Rationale: DuckDB's "connection info" is just a file path
+(`data/warehouse.duckdb`), not a secret, so the usual reason to keep
+profiles.yml out of git doesn't apply here. Keeping it in-repo means neither
+partner has to do a manual per-machine setup
 step; it travels with the same git sync everything else relies on.
-Alternatives rejected: standard `~/.dbt/profiles.yml` — safer in general, but pure
+Alternatives rejected: standard `~/.dbt/profiles.yml`, safer in general, but pure
 overhead for a project with no credentials to protect in that file.
 Consequences: Always invoke dbt with `--profiles-dir dbt` (and `--project-dir dbt`)
 from the repo root so the relative DuckDB path resolves. Revisit if we ever add a
@@ -136,20 +137,20 @@ real warehouse with credentials (we won't, per D7).
 ## D11. `region` as a derived dimension attribute (via a dbt seed)
 Date: 2026-11-11 | Status: Accepted
 Context: The question explicitly asks about "regions," but the star schema so far
-only carried `seller_state`/`seller_city` and `customer_state`/`customer_city` —
-state is too granular to be the "region" answer, and Olist has no region column.
+only carried `seller_state`/`seller_city` and `customer_state`/`customer_city`.
+State is too granular to be the "region" answer, and Olist has no region column.
 Decision: Add a hand-authored seed, `br_state_region_map.csv` (Brazil's 27 states
 mapped to the 5 official IBGE macro-regions: North, Northeast, Central-West,
 Southeast, South), loaded via `dbt seed` and joined into `dim_customer` and
 `dim_seller` to add a `region` attribute to each.
-Rationale: This is exactly what dbt seeds are for — static reference data that
+Rationale: This is exactly what dbt seeds are for: static reference data that
 isn't pulled from any API or present in the source. Gives a direct, defensible
 answer to the "regions" part of the question instead of leaving it to be inferred
 from 27 states.
 Alternatives rejected: skipping "region" and answering only at the state level
 (technically meets the rubric, but weaker as a direct answer to the stated
-question); deriving region some other way (there is no other way — it's not in
-any source, it's geographic domain knowledge, hence a seed).
+question); deriving region some other way (there is no other way; it's not in
+any source; it's geographic domain knowledge, hence a seed).
 Consequences: One more seed to maintain (27 rows, static, low risk of needing
 changes); `dim_customer`/`dim_seller` gain a `region` column from a left join on
 state code.
@@ -159,7 +160,7 @@ Date: 2026-11-11 | Status: Accepted
 Context: The original scaffold had `models/staging/` and `models/marts/` only, with
 "staging" doing everything the rubric calls staging (rename, cast, standardize,
 dedup, flag invalid) in one layer. One of us uses a four-folder layering at work:
-`staging` (1:1 to raw, rename + dedup only — raw accumulates every
+`staging` (1:1 to raw, rename + dedup only; raw accumulates every
 extraction batch, so the same natural key can reappear across batches and staging
 keeps latest-record-wins), `silver` (the actual conforming step), and `gold` split
 into `dimensions/` and `facts/`.
@@ -168,15 +169,16 @@ Decision: Adopt this structure. `models/staging/` narrows to rename + dedup only
 standardizing values, nulling placeholders, flagging invalid rows, and joins that
 attach only descriptive (non-business) attributes. `models/marts/` is replaced by
 `models/gold/dimensions/` and `models/gold/facts/`.
-Rationale: Matches our own "Silver conforms, Gold classifies" rule more precisely
-— the old single "staging" folder blurred technical cleanup with conforming joins.
+Rationale: Matches our own "Silver conforms, Gold classifies" rule more
+precisely. The old single "staging" folder blurred technical cleanup with
+conforming joins.
 Splitting Gold by table kind (dimensions vs. facts) is purely for navigability as
 the mart grows. The rubric's "one staging table per source" requirement is still
 met by `models/staging/` alone; `silver/` is additional, not a substitute.
 Alternatives rejected: keeping one "staging" + one "marts" folder (simpler, but
 blurs the conform/classify distinction this project is trying to demonstrate);
 naming the middle layer `intermediate` (dbt's own common convention) instead of
-`silver` — rejected in favor of staying consistent with the medallion vocabulary
+`silver`, rejected in favor of staying consistent with the medallion vocabulary
 already used throughout this project (D2).
 Consequences: The seller rolling-on-time-rate computation is split too: the rate
 itself (arithmetic, no threshold) lives in `silver/`; banding it into
@@ -203,14 +205,14 @@ Rationale: Matches the customer-facing promise (estimated vs actual delivery).
 Alternatives rejected: using carrier date (that is the handoff, not customer delivery);
 counting undelivered orders as late (they are unknown, not late).
 Consequences: Undelivered orders are excluded from the late-rate denominator (or shown
-separately) — confirm against the question's intent.
+separately). Confirm against the question's intent.
 
 ## D13. Kaggle auth: KAGGLE_API_TOKEN, not username/key
 Date: 2026-11-11 | Status: Accepted
 Context: The original plan assumed the legacy Kaggle auth (`KAGGLE_USERNAME` +
 `KAGGLE_KEY` from a downloaded `kaggle.json`). The Kaggle account actually in use
 issued a single bearer-style API token instead (the installed `kaggle`/`kagglesdk`
-client reads `KAGGLE_API_TOKEN` from the environment directly — confirmed by
+client reads `KAGGLE_API_TOKEN` from the environment directly, confirmed by
 inspecting the installed package's own auth error message).
 Decision: Use `KAGGLE_API_TOKEN` as the one Kaggle secret in `.env`.
 `src/extract/olist_db.py` checks for it and relies on `load_dotenv()` to set it as
@@ -221,7 +223,7 @@ Alternatives rejected: forcing the older username/key flow (not what the account
 was issued).
 Consequences: `.env.example` updated. For Milestone 0 itself, the dataset was
 obtained via a manually-downloaded zip extracted into `data/raw/olist/` (the token
-wasn't in hand yet when the proof was needed) — the loader step (CSVs -> DuckDB,
+wasn't in hand yet when the proof was needed). The loader step (CSVs -> DuckDB,
 `raw_operational` schema) is fully code-driven either way; only the one-time
 dataset acquisition used a manual download this once. Going forward (partner's
 machine, CI, a fresh clone), `KAGGLE_API_TOKEN` in `.env` makes the download step
@@ -242,12 +244,12 @@ with the region seed and unknown-member rows), both APIs (`stg_holidays`,
 `stg_fx`, the FX carry-forward, the holiday flag, the USD as-of join), then
 the History/SCD2 extension (it's already Adam's dimension) and the remaining
 two Dash charts. The two tracks converge once, jointly, to wire
-`fact_order_item`'s remaining FKs together (~Dec 1-2) - row-count checks
+`fact_order_item`'s remaining FKs together (~Dec 1-2), with row-count checks
 before/after each join, done together rather than in parallel since both
 would otherwise be editing the same file.
 Rationale: Minimizes merge conflicts (each track owns a distinct set of
 model files until the one deliberate integration point); plays to continuity
-(whoever builds a piece keeps building on it - e.g. Adam's `dim_seller` work
+(whoever builds a piece keeps building on it, e.g. Adam's `dim_seller` work
 continues naturally into the SCD2 extension on that same dimension); matches
 the report/Q&A expectation that whoever built something can explain it.
 Alternatives rejected: splitting by milestone number instead of by domain
@@ -255,14 +257,102 @@ Alternatives rejected: splitting by milestone number instead of by domain
 conflict-prone); one person doing all dbt modeling while the other does only
 Python/dashboard (loses the "owns what they built" property for Q&A, and
 front-loads too much onto one person given the timeline).
-Consequences: Target timeline in `docs/tasks.md` - parallel work through
+Consequences: Target timeline in `docs/tasks.md`: parallel work through
 Dec 1, integration Dec 1-2, scheduling/History Dec 2-4, dashboard/tests by
 Dec 5, full run-through and `v1.0` tag by Dec 6, report/slides/rehearsal
 Dec 6-8. If Track B falls behind, History is the first thing to drop to a
 "bonus attempt" (CLAUDE.md §6 already flags it as droppable; dbt + Scheduling
 alone satisfy the two-extension requirement).
 
-## D15. Date problems are flagged in silver_orders, and sparse months stay off the chart
+## D15. customer_unique_id collapse: deterministic pick, not a join to orders
+Date: 2026-11-28 | Status: Accepted
+Context: `stg_olist__customers` is one row per `customer_id` (Olist's
+per-order pseudo-key); `dim_customer`'s natural key is `customer_unique_id`
+(the real repeat customer). Profiling found 96,096 distinct
+`customer_unique_id` values across 99,441 `customer_id` rows (2,997
+customers ordered more than once), of which 122 have genuinely conflicting
+`customer_state`/`customer_city` across their own rows (real-world noise,
+e.g. a customer who moved).
+Decision: In `silver_customers`, dedup to one row per `customer_unique_id`
+by picking the row with the lowest `customer_id`, deterministically.
+Rationale: There is no reliable "most recent" signal at this grain without
+joining to `orders` for a purchase date, which would pull a fact-grain
+dependency into what should stay a pure dimension model. A fixed, documented
+tie-break (lowest `customer_id`) is simple, reproducible, and the 122
+affected customers are a small, known, called-out fraction, not a silently
+hidden one.
+Alternatives rejected: joining to orders for recency (violates the
+staging/silver layering: silver should not depend on fact-grain data);
+picking the most frequent state/city per customer (adds complexity for 122
+rows out of 96,096, not worth it); quarantining the 122 ambiguous customers
+(they are not invalid data, just genuinely ambiguous; dropping them would
+lose real orders from the dashboard).
+Consequences: `dim_customer` and anything built on it reflects one
+arbitrary-but-fixed address per repeat customer. Worth a one-line mention in
+the report's data-quality section since it is a real, deliberate judgment
+call, not an oversight.
+
+## D16. Product category: fallback chain instead of dropping untranslated rows
+Date: 2026-11-28 | Status: Accepted
+Context: Profiling `silver_products`' join to the category translation table
+found 13 products whose Portuguese category name has no match in the
+translation table, and 610 products with no category at all.
+Decision: `product_category_name_english` = `coalesce(english translation,
+original Portuguese name, 'unknown category')`, in that order.
+Rationale: "Late rate by category" is one of the three dashboard charts; a
+NULL category would either silently disappear from that grouping or break
+it, and dropping 623 products via quarantine would lose real order items for
+no good reason (a missing/untranslated category name is not a sign the row
+itself is invalid). A named "unknown category" bucket keeps those order
+items visible and honest about the gap, rather than hidden.
+Alternatives rejected: quarantining rows with no valid English category
+(too aggressive for a cosmetic translation gap); leaving the column NULL
+(breaks grouping and hides the gap instead of naming it).
+Consequences: The "unknown category" and untranslated-Portuguese-name
+buckets should be called out explicitly if they show up large in the
+dashboard, so they read as a known data limitation, not a bug.
+
+## D17. Seeds land in the staging schema
+Date: 2026-11-28 | Status: Accepted
+Context: `dbt seed` landed `br_state_region_map` in DuckDB's default `main`
+schema, since `dbt_project.yml`'s schema config only covered `models:`, not
+`seeds:` (same root cause as the schema bug from the first staging run).
+Decision: Added a `seeds:` block to `dbt_project.yml` with `+schema:
+staging`. Seeds carry no business logic and nothing joins to them at the raw
+grain, so they fit staging's definition well enough, and it avoids inventing
+a fifth schema for one 27-row reference table.
+Alternatives rejected: a dedicated `seeds` schema (correct but overkill for
+one table at this project's scale); leaving it in `main` (breaks the
+documented three/four-schema separation from D7/D12 for no reason).
+Consequences: Re-ran `dbt seed --full-refresh` and dropped the stale
+`main.br_state_region_map` left over from the first load.
+
+## D18. Holidays/FX: load into DuckDB via Python, not read_json_auto
+Date: 2026-11-28 | Status: Accepted
+Context: `stg_holidays`/`stg_fx` need a real DuckDB table to `source()` from;
+right now the holidays/FX extractors only save JSON files under `data/raw/`.
+Two options: (a) extend the Python extractors to also load into a DuckDB
+table, mirroring how `olist_db.py` already works; (b) have the staging
+model read the JSON directly via DuckDB's `read_json_auto()`, skipping
+`source()` for these two.
+Decision: Option (a). Not building yet, this is a placeholder decision so
+the choice isn't lost before the work happens.
+Rationale: Keeps all three sources loading the same way (Python writes raw
+files, then loads into `raw_operational`), so `_sources.yml` stays
+consistent and every staging model follows the same `source()` pattern. The
+FX JSON in particular is a nested object (one row with a `rates` map keyed
+by date), not a flat array, so `read_json_auto()` would need an UNNEST
+inside the staging model itself, pushing loading logic into what should be
+a thin 1:1 staging model.
+Alternatives rejected: `read_json_auto()` directly in staging (simpler for
+the holidays array, but inconsistent for FX's nested shape, and blurs the
+line between "extraction" and "staging").
+Consequences: `src/extract/holidays_api.py` and `fx_api.py` need a loader
+step added (same shape as `olist_db.py`'s `load_into_duckdb()`), writing to
+`raw_operational.holidays` and `raw_operational.fx_rates`, before
+`stg_holidays`/`stg_fx` can be built.
+
+## D19. Date problems are flagged in silver_orders, and sparse months stay off the chart
 Date: 2026-11-28 | Status: Accepted | Written by Christ
 Context: Profiling the full Olist orders table before building silver_orders
 showed a few inconsistent rows. 8 orders have status delivered but no delivery
@@ -292,7 +382,7 @@ Consequences: Row counts stay the same from staging to silver (99,441). The
 quarantine step can read `date_issue` later to decide what to move out. The
 100 is a constant (`MIN_ITEMS_PER_MONTH`) in `dashboard/app.py`.
 
-## D16. Incremental feed: a raw schema, a watermark table and a moving cutoff
+## D20. Incremental feed: a raw schema, a watermark table and a moving cutoff
 Date: 2026-11-28 | Status: Accepted | Written by Christ
 Context: D6 says to simulate a daily feed, but dbt was reading
 `raw_operational` directly, and `olist_db.py` reloads that whole schema on

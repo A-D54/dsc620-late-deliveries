@@ -1,4 +1,4 @@
-"""Incremental extraction of orders and order items (decision D16).
+"""Incremental extraction of orders and order items (decision D20).
 
 Reads the store's operational database (raw_operational) with SQL and upserts
 the pulled rows into the raw schema. Each run pulls orders whose purchase

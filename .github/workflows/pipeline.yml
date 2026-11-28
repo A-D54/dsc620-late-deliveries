@@ -1,7 +1,7 @@
 name: Daily pipeline
 
 # Runs the whole pipeline once a day. Each run moves the simulated cutoff
-# forward, so a new slice of orders arrives (decision D16). The warehouse file
+# forward, so a new slice of orders arrives (decision D20). The warehouse file
 # holds the watermark and the run_log, so it is restored from the cache before
 # the run and saved again after a successful one.
 #
