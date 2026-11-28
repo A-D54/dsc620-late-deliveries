@@ -158,8 +158,8 @@ state code.
 Date: 2026-11-11 | Status: Accepted
 Context: The original scaffold had `models/staging/` and `models/marts/` only, with
 "staging" doing everything the rubric calls staging (rename, cast, standardize,
-dedup, flag invalid) in one layer. A partner's professional dbt practice uses four
-model folders: `staging` (1:1 to raw, rename + dedup only — raw accumulates every
+dedup, flag invalid) in one layer. One of us uses a four-folder layering at work:
+`staging` (1:1 to raw, rename + dedup only — raw accumulates every
 extraction batch, so the same natural key can reappear across batches and staging
 keeps latest-record-wins), `silver` (the actual conforming step), and `gold` split
 into `dimensions/` and `facts/`.
@@ -226,3 +226,38 @@ wasn't in hand yet when the proof was needed) — the loader step (CSVs -> DuckD
 dataset acquisition used a manual download this once. Going forward (partner's
 machine, CI, a fresh clone), `KAGGLE_API_TOKEN` in `.env` makes the download step
 itself code-driven too.
+
+## D14. Work split into two parallel tracks, converging at the fact table
+Date: 2026-11-28 | Status: Accepted
+Context: 10 days left until the final deadline (2026-12-08 09:00), nothing
+built yet beyond extraction. Needed a division of the remaining work
+(`docs/tasks.md` Milestones 2-7) that both of us can execute mostly in
+parallel without constantly colliding on the same files.
+Decision: Two tracks. Track A (Christ): the core order pipeline -
+`stg_olist__orders`/`__order_items` -> `silver_orders` -> base `dim_date` ->
+a minimal `fact_order_item` (orders + items only) -> first Dash chart, then
+the incremental watermark + `run_log` + GitHub Actions scheduling. Track B
+(Adam): the other three dimensions (`dim_product`/`dim_customer`/`dim_seller`,
+with the region seed and unknown-member rows), both APIs (`stg_holidays`,
+`stg_fx`, the FX carry-forward, the holiday flag, the USD as-of join), then
+the History/SCD2 extension (it's already Adam's dimension) and the remaining
+two Dash charts. The two tracks converge once, jointly, to wire
+`fact_order_item`'s remaining FKs together (~Dec 1-2) - row-count checks
+before/after each join, done together rather than in parallel since both
+would otherwise be editing the same file.
+Rationale: Minimizes merge conflicts (each track owns a distinct set of
+model files until the one deliberate integration point); plays to continuity
+(whoever builds a piece keeps building on it - e.g. Adam's `dim_seller` work
+continues naturally into the SCD2 extension on that same dimension); matches
+the report/Q&A expectation that whoever built something can explain it.
+Alternatives rejected: splitting by milestone number instead of by domain
+(would force both of us to touch `fact_order_item` repeatedly, more
+conflict-prone); one person doing all dbt modeling while the other does only
+Python/dashboard (loses the "owns what they built" property for Q&A, and
+front-loads too much onto one person given the timeline).
+Consequences: Target timeline in `docs/tasks.md` - parallel work through
+Dec 1, integration Dec 1-2, scheduling/History Dec 2-4, dashboard/tests by
+Dec 5, full run-through and `v1.0` tag by Dec 6, report/slides/rehearsal
+Dec 6-8. If Track B falls behind, History is the first thing to drop to a
+"bonus attempt" (CLAUDE.md §6 already flags it as droppable; dbt + Scheduling
+alone satisfy the two-extension requirement).

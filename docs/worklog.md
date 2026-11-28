@@ -210,3 +210,28 @@ README now points to the same four files under a short "Working together"
 section, and has the real team names filled in instead of placeholders.
 
 **Next:** actually start Milestone 2 - claim a task in `docs/tasks.md` first.
+
+## 2026-11-28 (later) — Split the remaining work into two tracks
+
+Planned out how the two of us split Milestones 2-7 with 10 days left. Two
+tracks converging once at the fact table rather than splitting by milestone
+number - see `docs/decisions.md` D14 for the full reasoning. Short version:
+
+- **Track A (Christ):** core order pipeline - orders/items staging+silver,
+  base `dim_date`, minimal `fact_order_item`, first Dash chart, then
+  incremental watermark + `run_log` + GitHub Actions scheduling.
+- **Track B (Adam):** the other three dimensions (+ region, + unknown-member
+  rows), both APIs (holidays, FX, carry-forward, as-of USD conversion), then
+  the History/SCD2 extension, then the remaining two Dash charts.
+- **Integration point (~Dec 1-2, joint):** wire `fact_order_item`'s
+  remaining FKs together - the one place both of us touch the same file, so
+  do it together instead of in parallel.
+
+Rewrote `docs/tasks.md` with the actual timeline (target dates through
+Dec 8) and claimed each task under the right name per track. Also fixed a
+misattribution while in `docs/decisions.md`: D12 credited the
+staging/silver/gold layering to "a partner's professional dbt practice" -
+that was actually my own work experience, not Christ's. Corrected to avoid
+either of us getting tripped up explaining it in Q&A.
+
+**Next:** both of us pull, read `docs/tasks.md`, and start on our own track.
