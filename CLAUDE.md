@@ -1,14 +1,14 @@
-# DSC 620 Data Engineering Project — Build Bible (CLAUDE.md)
+# DSC 620 Data Engineering Project — Engineering Reference
 
-> Drop this file at the root of the project repo as `CLAUDE.md` so Claude Code
-> auto-loads it every session, on any machine. It is the shared brain for the
-> project: read it first, then read `docs/DESIGN.md` and `docs/decisions.md`.
+> Our working reference for this project: read this first, then
+> `docs/DESIGN.md` for the detailed design and `docs/decisions.md` for the
+> decision history.
 >
-> It encodes a set of **data-engineering patterns** (medallion layering, SCD2,
-> star-schema modeling, idempotent/incremental loading, data-quality gates, dbt
-> conventions) that are standard industry practice (Kimball + Databricks
-> medallion + dbt), and maps each one concretely onto this project. No
-> proprietary data or systems are referenced; these are generic techniques.
+> It lays out the **data-engineering patterns** we're following (medallion
+> layering, SCD2, star-schema modeling, idempotent/incremental loading,
+> data-quality gates, dbt conventions) — standard practice (Kimball
+> dimensional modeling + the Databricks medallion architecture + dbt
+> conventions) — and maps each one onto this specific project.
 
 ---
 
@@ -375,11 +375,11 @@ attempt" — dbt + Scheduling already satisfy the two-extension requirement.
 
 ---
 
-## 9. Provenance / scope note
+## 9. A note on sourcing
 
-The engineering patterns in §2–§3 are generalized, standard data-engineering
-practice (Kimball dimensional modeling, the Databricks medallion architecture, and
-dbt conventions). They are written here as a reusable playbook and mapped to this
-course project. This file intentionally contains **no** proprietary systems, data,
-schemas, or business logic from anywhere — only public datasets and general
-techniques. Keep it that way.
+The patterns above are standard, publicly documented data-engineering practice
+— Kimball's dimensional modeling, the Databricks medallion architecture, and
+dbt's own conventions — not anything specific to a particular company. Where
+the staging/silver/gold layering was inspired by how one of us structures
+things at work, we've kept the write-up here to the general pattern only, with
+no actual business rules or proprietary logic carried over from that job.
