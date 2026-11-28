@@ -326,3 +326,28 @@ one table at this project's scale); leaving it in `main` (breaks the
 documented three/four-schema separation from D7/D12 for no reason).
 Consequences: Re-ran `dbt seed --full-refresh` and dropped the stale
 `main.br_state_region_map` left over from the first load.
+
+## D18. Holidays/FX: load into DuckDB via Python, not read_json_auto
+Date: 2026-11-28 | Status: Accepted
+Context: `stg_holidays`/`stg_fx` need a real DuckDB table to `source()` from;
+right now the holidays/FX extractors only save JSON files under `data/raw/`.
+Two options: (a) extend the Python extractors to also load into a DuckDB
+table, mirroring how `olist_db.py` already works; (b) have the staging
+model read the JSON directly via DuckDB's `read_json_auto()`, skipping
+`source()` for these two.
+Decision: Option (a). Not building yet, this is a placeholder decision so
+the choice isn't lost before the work happens.
+Rationale: Keeps all three sources loading the same way (Python writes raw
+files, then loads into `raw_operational`), so `_sources.yml` stays
+consistent and every staging model follows the same `source()` pattern. The
+FX JSON in particular is a nested object (one row with a `rates` map keyed
+by date), not a flat array, so `read_json_auto()` would need an UNNEST
+inside the staging model itself, pushing loading logic into what should be
+a thin 1:1 staging model.
+Alternatives rejected: `read_json_auto()` directly in staging (simpler for
+the holidays array, but inconsistent for FX's nested shape, and blurs the
+line between "extraction" and "staging").
+Consequences: `src/extract/holidays_api.py` and `fx_api.py` need a loader
+step added (same shape as `olist_db.py`'s `load_into_duckdb()`), writing to
+`raw_operational.holidays` and `raw_operational.fx_rates`, before
+`stg_holidays`/`stg_fx` can be built.

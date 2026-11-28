@@ -326,3 +326,19 @@ silently since it is a real architecture choice, not just more SQL.
 **Next:** decide the holidays/FX loading approach, then `stg_holidays`,
 `stg_fx`, `silver_fx_rates`, `dim_date.is_brazil_holiday`, the USD as-of
 join.
+
+## 2026-11-28 (later still): Holidays/FX loading approach picked; README fixed
+
+Decided D18: load holidays/FX into DuckDB via Python (same pattern as
+`olist_db.py`), not by having a staging model read the JSON files directly
+with `read_json_auto()`. Not built yet, logged so the choice is not lost.
+
+Separately: realized `README.md`'s "How to run" was still the original stub
+pointing at `run_pipeline.py`, which does nothing yet, so there was no
+written answer anywhere for "how does my partner get the data onto his own
+machine" since `data/` is gitignored. Fixed: README now has the real,
+current steps (run the three extractors directly, then `dbt build`), with
+a note that this collapses to one command once `run_pipeline.py` is wired
+up. Also fixed the Architecture section, which still described the old
+flat staging/marts layout from before the silver/gold split (D12);
+it had never been updated after that decision.
