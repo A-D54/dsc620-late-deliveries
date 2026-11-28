@@ -439,3 +439,36 @@ integration step (Dec 1 to 2): add your tables to `TABLES` in
 
 **Next:** open the PR from `track-a/core-orders` for Adam to review, then the
 joint integration of the remaining keys into `fact_order_item`.
+
+## 2026-11-28 (late night), update by Christ: pulled master into the Track A branch
+
+Before opening the PR I fetched and found Adam had merged his PR #2 into
+`master` (silver layer, `dim_product`, `dim_customer`, `dim_seller`, the em dash
+cleanup). I merged `master` into `track-a/core-orders` instead of rebasing,
+because the branch was already pushed and a rebase would have meant a force
+push. Nine files conflicted, all resolved by hand, details in the merge commit
+(`Merge master into track-a/core-orders`).
+
+Two corrections to my entries above:
+- Decision numbers: we had both written a D15 and a D16. Adam's keep D15 to
+  D18. Mine are now D19 (date flags in `silver_orders`, sparse months on the
+  chart) and D20 (the incremental feed). The two entries above that say D15 and
+  D16 were updated, and so were the references in the code and docs. A few of
+  my earlier commit messages on this branch still say D15 and D16 and mean
+  D19 and D20, since pushed commits are not rewritten.
+- The seed note in my second entry (landing in the `main` schema) is out of
+  date: Adam already fixed it in D17. Nothing left to do there.
+
+State of the merged branch: 17 pytest tests pass, and `python run_pipeline.py`
+runs 15 dbt models and 57 tests with no failures, including Adam's three
+dimensions and the silver models. The README now has one run command, and keeps
+Adam's note on the gitignored `data/` folder and the manual Olist download.
+
+For the integration step: D18 says the holiday and FX extractors will load into
+`raw_operational.holidays` and `raw_operational.fx_rates`. When that exists,
+`run_pipeline.py` should call those two loaders in its extract step, and
+Adam's new tables should be added to `TABLES` in
+`scripts/prove_idempotency.py`.
+
+**Next:** open the PR from `track-a/core-orders` into `master`, then the joint
+integration of the remaining keys into `fact_order_item`.
