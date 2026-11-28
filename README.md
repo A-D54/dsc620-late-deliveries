@@ -19,21 +19,38 @@ Olist marketplace, and do public holidays make lateness worse?
 ## Architecture
 
 Bronze (raw files in `data/raw/`) → Silver (dbt staging models) → Gold (dbt marts,
-star schema) → Dash dashboard. One DuckDB file, three schemas: `raw_operational`,
-`staging`, `marts`. See [`CLAUDE.md`](CLAUDE.md) and [`docs/DESIGN.md`](docs/DESIGN.md)
+star schema) → Dash dashboard. One DuckDB file (`data/warehouse.duckdb`) with the
+schemas `raw_operational` (the store's database), `raw` (incremental extract),
+`staging`, `silver`, `gold`, and `pipeline` (watermark and `run_log`). See [`CLAUDE.md`](CLAUDE.md) and [`docs/DESIGN.md`](docs/DESIGN.md)
 for the full design and the reasoning behind it.
 
 ## How to run
 
-> **Status: not yet runnable end to end.** This section will be filled in as the
-> pipeline is built.
+> **Status:** the order pipeline runs end to end. The product, customer and
+> seller dimensions, the two APIs and the other charts are still being added.
 
 ```bash
 pip install -r requirements.txt
-cp .env.example .env   # fill in your Kaggle credentials
+cp .env.example .env   # put your Kaggle API token in KAGGLE_API_TOKEN
 python run_pipeline.py
 python dashboard/app.py
 ```
+
+Each run moves a simulated cutoff date forward by 30 days, so a new slice of
+orders arrives, and re-pulls the last 7 days as an overlap (decision D16).
+The first run downloads Olist from Kaggle; later runs reuse the database.
+
+```bash
+python run_pipeline.py --no-advance   # same cutoff again, changes nothing
+python run_pipeline.py --full         # load everything up to the last order
+python scripts/prove_idempotency.py   # runs both and compares every table
+python -m pytest                      # unit tests
+```
+
+Every run writes a log to `logs/` and one row to `pipeline.run_log`, and exits
+with a non-zero code if a step or a dbt test fails. A GitHub Actions workflow
+(`.github/workflows/pipeline.yml`) runs it daily and needs a `KAGGLE_API_TOKEN`
+repository secret.
 
 ## Screenshot
 
