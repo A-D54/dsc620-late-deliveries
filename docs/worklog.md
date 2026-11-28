@@ -195,3 +195,18 @@ repo. Instructor will be added as a collaborator once we have a username.
 -> one Dash chart. Given the timeline, worth reassessing whether the History
 extension stays in scope or drops to "bonus attempt" (CLAUDE.md §6 already
 flags this as the droppable one).
+
+## 2026-11-28 (later) — Formalized the two-person handoff protocol
+
+Added `docs/tasks.md`: a claim-before-you-start checklist seeded from
+`CLAUDE.md` §7's build order, broken into Milestones 2-7 plus a carried-over
+"still open" section (license line, `is_late` handling, History scope
+reassessment). Tightened `CLAUDE.md` §8 into an explicit numbered protocol
+(pull -> read worklog/decisions/tasks -> claim a task -> log decisions as
+they happen -> worklog entry + commit + push before stopping), and added a
+one-paragraph "picking this up cold" note at the top of the file so anyone
+(or anything) opening the repo for the first time knows the reading order.
+README now points to the same four files under a short "Working together"
+section, and has the real team names filled in instead of placeholders.
+
+**Next:** actually start Milestone 2 - claim a task in `docs/tasks.md` first.

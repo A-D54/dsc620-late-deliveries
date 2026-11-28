@@ -1,7 +1,7 @@
 # Late Deliveries in a Brazilian E-Commerce Marketplace
 
 **Course:** DSC 620 – Data Engineering, Lebanese American University (pair project)
-**Team:** [Name, ID] and [Partner name, ID]
+**Team:** Adam Dandan (ID: 202207867) and Christ Trad (ID: 202506185)
 
 ## Question
 
@@ -51,5 +51,14 @@ python dashboard/app.py
 │                          plus seeds, snapshots, macros, YAML tests
 ├── dashboard/app.py     the Dash app
 ├── tests/               pytest unit tests
-└── docs/                design doc, decision log, worklog, report, slides
+└── docs/                design doc, decision log, worklog, tasks, report, slides
 ```
+
+## Working together
+
+Everything that keeps the two of us (and our AI tools, if used) in sync lives
+in the repo, not in chat: `CLAUDE.md` for the stable design, `docs/decisions.md`
+for dated decisions, `docs/worklog.md` for session-by-session progress, and
+`docs/tasks.md` for what's claimed and what's still open. Pull, read those,
+claim a task, do the work, log it, push — see `CLAUDE.md` §8 for the full
+protocol.

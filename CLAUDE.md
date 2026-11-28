@@ -1,5 +1,11 @@
 # DSC 620 Data Engineering Project — Engineering Reference
 
+> **Picking this up cold (including via an AI coding assistant)? Read in this
+> order:** this file, then `docs/DESIGN.md`, then `docs/decisions.md`, then
+> the latest entry in `docs/worklog.md`, then `docs/tasks.md` to see what's
+> claimed and what's open. Don't start on anything in `tasks.md` without
+> claiming it there first — see §8.
+>
 > Our working reference for this project: read this first, then
 > `docs/DESIGN.md` for the detailed design and `docs/decisions.md` for the
 > decision history.
@@ -358,14 +364,26 @@ attempt" — dbt + Scheduling already satisfy the two-extension requirement.
 
 ## 8. Working conventions in this repo (read every session)
 
-- **Sync contract:** `git pull` before you start, `git commit` + `git push` before
-  you stop. The repo is the only thing that syncs between the home PC and the
-  laptop; a chat transcript does not.
-- **Capture decisions in files, not just chat.** Any decision made while working
-  goes into `docs/decisions.md` (dated, with the why) and, if it changes how to
-  build, into this `CLAUDE.md`. At the end of a session, append a short "where we
-  are / what's next / open questions" note to `docs/worklog.md` and commit it. The
-  next session (possibly on the other machine) reads it first.
+This is a two-person project, and the repo — not a chat transcript, not
+either of our memories — is the only thing that actually syncs between us.
+Same protocol every session, for both of us:
+
+1. **`git pull` before touching anything.**
+2. **Read before you write:** the latest `docs/worklog.md` entry, any new
+   `docs/decisions.md` entries since you last looked, and `docs/tasks.md` to
+   see what's claimed.
+3. **Claim your task** in `docs/tasks.md` (put your name on it) before
+   starting, so we don't duplicate work. Commit and push the claim — don't
+   just say it, write it down.
+4. **Log real decisions as you make them**, not batched at the end: a dated
+   entry in `docs/decisions.md` (context, decision, rationale, alternatives
+   rejected, consequences). If it changes how we build, update this
+   `CLAUDE.md` too.
+5. **Before you stop:** append one `docs/worklog.md` entry (where we are /
+   what's next / open questions), check off or update your `tasks.md` line,
+   commit under your own name with a real message, push.
+
+Other hard rules:
 - **Secrets:** API keys/tokens live only in `.env` (gitignored). `.env.example`
   lists variable names with no values. Never commit `.env` or files under `data/`.
 - **Idempotency is a hard rule:** never write a load step that duplicates rows on a
