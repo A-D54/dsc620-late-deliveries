@@ -270,3 +270,43 @@ file, created on first run - not project config).
 
 **Next:** `silver_products` (+ category translation), `silver_sellers` /
 `silver_customers` (+ region seed join, + the customer_unique_id collapse).
+
+## 2026-11-28 (evening), update by Christ: first slice of Track A is in
+
+Set up this machine from scratch: created the venv, installed the
+requirements, put the Kaggle token in `.env`, and ran all three extractors.
+Olist loaded with the same counts as the Milestone 0 proof (99,441 orders,
+112,650 order items), and `dbt build` passed. Work is on the branch
+`track-a/core-orders`, with one small commit per step.
+
+Built, in order: `stg_olist__orders`, `stg_olist__order_items`,
+`silver_orders`, a base `dim_date`, a minimal `fact_order_item`, and the first
+dashboard chart (late rate by purchase month). The full `dbt build` is 51 steps
+(the seed, 8 models and their tests) and all pass. The fact has 112,650 rows, the same as the order items, and a
+second run gives the same table. Of the delivered items, 6.6% are late, with
+peaks in 2017-11 and 2018-03 (about 18%).
+
+Things found in the data, see `docs/decisions.md` D15: 8 orders say delivered
+but have no delivery date, 6 canceled orders have one, and 775 orders have no
+items at all, so they are not in the fact (expected at item grain). The first
+and last months of the data have very few items, so the chart skips months with
+fewer than 100 delivered items.
+
+Fixed one thing on this laptop: Python could not verify HTTPS certificates
+(the network re-signs traffic with a company certificate), so the Kaggle and
+API calls failed. I made the venv use the Windows certificate store through
+`truststore` and a `sitecustomize.py` inside `.venv`. That lives only in the
+gitignored venv, so Adam will not need it, but anyone behind the same network
+will hit the same error.
+
+For Adam: `dbt seed` puts `br_state_region_map` in the `main` schema, not in
+its own schema like the models. Probably worth fixing in `dbt_project.yml`
+when you do `silver_sellers` and `silver_customers`. Also, add
+`is_brazil_holiday` straight into `dim_date.sql`, it is the only date
+dimension.
+
+**Next:** the simulated watermark with an overlap window, `run_log`, the
+GitHub Actions cron, and the pytest tests for extraction and staging. Not
+pushed yet, waiting for Christ to say go.
+
+**Open questions:** none new. The Olist license line is still unverified.
