@@ -27,9 +27,13 @@ exists in `CLAUDE.md` / `docs/DESIGN.md` / `docs/decisions.md`.
 - [ ] `stg_olist__orders`, `stg_olist__order_items`
 - [ ] `silver_orders` (standardize, flag invalid rows)
 - [ ] `dim_date` (base: date spine, `is_weekend` — holiday flag comes from Track B)
-- [ ] `fact_order_item` (minimal: orders + items only, no other FKs yet)
+- [ ] `fact_order_item` (minimal: orders + items only, no other FKs yet —
+      include the core business rules here: `is_late`, `days_late`,
+      `delivery_days`)
 - [ ] First Dash chart: late rate by month
-- [ ] Simulated watermark / cutoff-date logic
+- [ ] Simulated watermark / cutoff-date logic **with an overlap window**
+      re-pulling the last N days (CLAUDE.md 3.3 — named pair-scope
+      requirement, not just "incremental")
 - [ ] `run_log` table
 - [ ] GitHub Actions daily cron
 - [ ] pytest tests for the extraction/staging path
@@ -56,10 +60,29 @@ exists in `CLAUDE.md` / `docs/DESIGN.md` / `docs/decisions.md`.
 - [ ] Row-count checks before/after each join
 
 ## Tests & polish — joint, near the end
-- [ ] ≥8 dbt tests with severities + quarantine (each of us tests our own models)
+- [ ] ≥8 dbt tests with severities + quarantine (each of us tests our own
+      models) — **must include at least one relationships/FK test**, named
+      separately in the pair-scope requirements
 - [ ] ≥6 pytest unit tests total
 - [ ] Full idempotency proof (second run produces identical tables)
+- [ ] Wire `run_pipeline.py` for real: extract → `dbt run` → `dbt test` →
+      load, writing a timestamped log and a rows extracted/loaded/quarantined
+      summary — currently still a stub; this is graded directly under
+      "Engineering" (one command, logging)
+- [ ] `docs/architecture.png` — sources → raw → staging → warehouse →
+      dashboard diagram (needed for the report's Architecture section)
+- [ ] `docs/schema.png` — star schema diagram, fact + dimensions, grain
+      labeled (needed for the report's Data model section)
+- [ ] Finalize README: verify the run instructions actually work from a
+      clean clone, add the required dashboard screenshot
+- [ ] Add the instructor as a collaborator on the private GitHub repo (get
+      his username off Blackboard) — required since the repo is private
 - [ ] Tag `v1.0`
+
+## Presentation prep — joint
+- [ ] Rehearse together, timed to 15 minutes + 5 min questions
+- [ ] Both of us can answer questions on any part of the project, not just
+      our own track (Questions is graded individually)
 
 ## Report & slides — joint, split by who built what
 - [ ] Report: Extraction; Running & reliability — Christ (matches Track A)
