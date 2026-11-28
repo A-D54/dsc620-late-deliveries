@@ -3,14 +3,14 @@ database" the rest of the pipeline reads from.
 
 Two steps:
 1. Download the dataset CSVs from Kaggle (if not already present under
-   data/raw/olist/), untouched, via the Kaggle API (KAGGLE_USERNAME/KAGGLE_KEY
-   from .env).
+   data/raw/olist/), untouched, via the Kaggle API (KAGGLE_API_TOKEN from .env).
 2. Load each CSV into DuckDB (data/warehouse.duckdb), schema `raw_operational`,
    one table per CSV, replacing the table each run (full extraction - re-running
    never duplicates rows, it just reloads the same raw files).
 
 Run with: python -m src.extract.olist_db
 """
+
 import os
 from pathlib import Path
 
@@ -56,7 +56,9 @@ def load_into_duckdb() -> dict[str, int]:
     row_counts: dict[str, int] = {}
     csv_files = sorted(RAW_DIR.glob("*.csv"))
     if not csv_files:
-        raise RuntimeError(f"No CSVs found under {RAW_DIR} - did the download step run?")
+        raise RuntimeError(
+            f"No CSVs found under {RAW_DIR} - did the download step run?"
+        )
 
     for csv_path in csv_files:
         table_name = csv_path.stem.replace("olist_", "").replace("_dataset", "")
@@ -65,7 +67,9 @@ def load_into_duckdb() -> dict[str, int]:
             f"SELECT * FROM read_csv_auto(?, header=true)",
             [str(csv_path)],
         )
-        count = con.execute(f"SELECT COUNT(*) FROM raw_operational.{table_name}").fetchone()[0]
+        count = con.execute(
+            f"SELECT COUNT(*) FROM raw_operational.{table_name}"
+        ).fetchone()[0]
         row_counts[table_name] = count
         append_entry(
             source="olist_kaggle",
@@ -86,7 +90,9 @@ if __name__ == "__main__":
     for table, count in counts.items():
         print(f"  {table:<25} {count:>8,} rows")
 
-    print("\nProof: 50 oldest rows from raw_operational.orders, by order_purchase_timestamp\n")
+    print(
+        "\nProof: 50 oldest rows from raw_operational.orders, by order_purchase_timestamp\n"
+    )
     con = duckdb.connect(str(DB_PATH), read_only=True)
     result = con.execute(
         "SELECT * FROM raw_operational.orders "
