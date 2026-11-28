@@ -270,3 +270,59 @@ file, created on first run, not project config).
 
 **Next:** `silver_products` (+ category translation), `silver_sellers` /
 `silver_customers` (+ region seed join, + the customer_unique_id collapse).
+
+## 2026-11-28 (later still): Half of Track B done, three dimensions built
+
+Half of Track B's remaining tasks (4 of the 8 checklist lines that were
+still open): `silver_products`, `silver_sellers`, `silver_customers`, and
+`dim_product`/`dim_customer`/`dim_seller` (static, with unknown-member rows).
+Stopped here deliberately rather than pushing into `stg_holidays`/`stg_fx`:
+those need a real design decision first (see "Open questions" below), not
+just more SQL.
+
+Also built `stg_olist__product_category_translation`, a staging model that
+was missing (the seed/translation join needs it to go through `ref()`, not
+a direct `source()` reference from silver).
+
+Two real data-quality findings from profiling, both handled deliberately
+rather than silently:
+- `customer_id` vs `customer_unique_id`: 2,997 customers ordered more than
+  once, 122 of those with genuinely conflicting state/city. Picked one row
+  per `customer_unique_id` deterministically (lowest `customer_id`) rather
+  than joining to orders for recency, which would've pulled a fact-grain
+  dependency into a dimension model. See `docs/decisions.md` D15.
+- Product category: 13 products have a Portuguese category name with no
+  match in the translation table, 610 have no category at all. Used a
+  fallback chain (English translation, then the raw Portuguese name, then
+  an explicit "unknown category" label) instead of dropping or nulling
+  those 623 products, since "late rate by category" is one of the three
+  dashboard charts and silently losing rows there would be worse than
+  naming the gap. See D16.
+
+Also fixed the same schema-landing bug from last session, this time for
+seeds: `dbt seed` landed `br_state_region_map` in `main` because
+`dbt_project.yml`'s schema config only covered `models:`. Added a `seeds:`
+block (`+schema: staging`), re-ran with `--full-refresh`, dropped the stale
+`main.br_state_region_map`. See D17.
+
+Full `dbt build` (seed + all models + all tests) passes: 1 seed, 10 models,
+23 tests, all green. Row counts verified: `dim_product` 32,952 (32,951 real
++ 1 unknown), `dim_customer` 96,097 (96,096 + 1), `dim_seller` 3,096
+(3,095 + 1). Region breakdown on `dim_customer` looks sane (Southeast
+65,886, South 13,688, Northeast 9,136, Central-West 5,592, North 1,794,
+unknown 1).
+
+**Open questions:** `stg_holidays`/`stg_fx` need a design decision before
+building them: the holidays/FX JSON files currently only exist as files
+under `data/raw/`, never loaded into DuckDB tables, so there is no source()
+table for dbt to read yet. Two options worth discussing before picking one:
+(a) extend the Python extractors to also load into a DuckDB table (mirrors
+how Olist works), or (b) have the staging model read the JSON directly via
+DuckDB's `read_json_auto()`, skipping source() for these two (the FX JSON
+in particular is a nested object, not a flat array, so this needs an
+UNNEST and is not a trivial one-liner). Raising this rather than picking
+silently since it is a real architecture choice, not just more SQL.
+
+**Next:** decide the holidays/FX loading approach, then `stg_holidays`,
+`stg_fx`, `silver_fx_rates`, `dim_date.is_brazil_holiday`, the USD as-of
+join.

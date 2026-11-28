@@ -1,0 +1,30 @@
+version: 2
+
+models:
+  - name: dim_product
+    description: Product dimension, static (no SCD2). Includes the -1 unknown member.
+    columns:
+      - name: product_id
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_customer
+    description: >
+      Customer dimension at the customer_unique_id grain, static. Includes
+      the -1 unknown member.
+    columns:
+      - name: customer_unique_id
+        tests:
+          - unique
+          - not_null
+
+  - name: dim_seller
+    description: >
+      Seller dimension, static version (SCD2 replaces this once the History
+      extension lands). Includes the -1 unknown member.
+    columns:
+      - name: seller_id
+        tests:
+          - unique
+          - not_null

@@ -263,3 +263,66 @@ Dec 5, full run-through and `v1.0` tag by Dec 6, report/slides/rehearsal
 Dec 6-8. If Track B falls behind, History is the first thing to drop to a
 "bonus attempt" (CLAUDE.md §6 already flags it as droppable; dbt + Scheduling
 alone satisfy the two-extension requirement).
+
+## D15. customer_unique_id collapse: deterministic pick, not a join to orders
+Date: 2026-11-28 | Status: Accepted
+Context: `stg_olist__customers` is one row per `customer_id` (Olist's
+per-order pseudo-key); `dim_customer`'s natural key is `customer_unique_id`
+(the real repeat customer). Profiling found 96,096 distinct
+`customer_unique_id` values across 99,441 `customer_id` rows (2,997
+customers ordered more than once), of which 122 have genuinely conflicting
+`customer_state`/`customer_city` across their own rows (real-world noise,
+e.g. a customer who moved).
+Decision: In `silver_customers`, dedup to one row per `customer_unique_id`
+by picking the row with the lowest `customer_id`, deterministically.
+Rationale: There is no reliable "most recent" signal at this grain without
+joining to `orders` for a purchase date, which would pull a fact-grain
+dependency into what should stay a pure dimension model. A fixed, documented
+tie-break (lowest `customer_id`) is simple, reproducible, and the 122
+affected customers are a small, known, called-out fraction, not a silently
+hidden one.
+Alternatives rejected: joining to orders for recency (violates the
+staging/silver layering: silver should not depend on fact-grain data);
+picking the most frequent state/city per customer (adds complexity for 122
+rows out of 96,096, not worth it); quarantining the 122 ambiguous customers
+(they are not invalid data, just genuinely ambiguous; dropping them would
+lose real orders from the dashboard).
+Consequences: `dim_customer` and anything built on it reflects one
+arbitrary-but-fixed address per repeat customer. Worth a one-line mention in
+the report's data-quality section since it is a real, deliberate judgment
+call, not an oversight.
+
+## D16. Product category: fallback chain instead of dropping untranslated rows
+Date: 2026-11-28 | Status: Accepted
+Context: Profiling `silver_products`' join to the category translation table
+found 13 products whose Portuguese category name has no match in the
+translation table, and 610 products with no category at all.
+Decision: `product_category_name_english` = `coalesce(english translation,
+original Portuguese name, 'unknown category')`, in that order.
+Rationale: "Late rate by category" is one of the three dashboard charts; a
+NULL category would either silently disappear from that grouping or break
+it, and dropping 623 products via quarantine would lose real order items for
+no good reason (a missing/untranslated category name is not a sign the row
+itself is invalid). A named "unknown category" bucket keeps those order
+items visible and honest about the gap, rather than hidden.
+Alternatives rejected: quarantining rows with no valid English category
+(too aggressive for a cosmetic translation gap); leaving the column NULL
+(breaks grouping and hides the gap instead of naming it).
+Consequences: The "unknown category" and untranslated-Portuguese-name
+buckets should be called out explicitly if they show up large in the
+dashboard, so they read as a known data limitation, not a bug.
+
+## D17. Seeds land in the staging schema
+Date: 2026-11-28 | Status: Accepted
+Context: `dbt seed` landed `br_state_region_map` in DuckDB's default `main`
+schema, since `dbt_project.yml`'s schema config only covered `models:`, not
+`seeds:` (same root cause as the schema bug from the first staging run).
+Decision: Added a `seeds:` block to `dbt_project.yml` with `+schema:
+staging`. Seeds carry no business logic and nothing joins to them at the raw
+grain, so they fit staging's definition well enough, and it avoids inventing
+a fifth schema for one 27-row reference table.
+Alternatives rejected: a dedicated `seeds` schema (correct but overkill for
+one table at this project's scale); leaving it in `main` (breaks the
+documented three/four-schema separation from D7/D12 for no reason).
+Consequences: Re-ran `dbt seed --full-refresh` and dropped the stale
+`main.br_state_region_map` left over from the first load.

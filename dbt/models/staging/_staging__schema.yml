@@ -9,6 +9,14 @@ models:
           - unique
           - not_null
 
+  - name: stg_olist__product_category_translation
+    description: 1:1 staging over raw_operational.product_category_name_translation.
+    columns:
+      - name: product_category_name
+        tests:
+          - unique
+          - not_null
+
   - name: stg_olist__sellers
     description: 1:1 staging over raw_operational.sellers.
     columns:

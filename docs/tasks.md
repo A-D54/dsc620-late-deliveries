@@ -40,10 +40,10 @@ exists in `CLAUDE.md` / `docs/DESIGN.md` / `docs/decisions.md`.
 
 ## Track B: supporting dimensions + both APIs (Adam)
 - [x] `stg_olist__products`, `stg_olist__sellers`, `stg_olist__customers`
-- [ ] `silver_products` (+ category translation)
-- [ ] `silver_sellers` / `silver_customers` (+ region seed join)
-- [ ] `dim_product`, `dim_customer`, `dim_seller` (static first, no SCD2 yet)
-- [ ] Unknown-member `-1` row in every dimension
+- [x] `silver_products` (+ category translation)
+- [x] `silver_sellers` / `silver_customers` (+ region seed join)
+- [x] `dim_product`, `dim_customer`, `dim_seller` (static first, no SCD2 yet)
+- [x] Unknown-member `-1` row in every dimension
 - [ ] `stg_holidays`, `stg_fx`
 - [ ] `silver_fx_rates` (carry-forward fill for gaps)
 - [ ] `dim_date.is_brazil_holiday` (coordinate with Christ once `dim_date` skeleton exists)
