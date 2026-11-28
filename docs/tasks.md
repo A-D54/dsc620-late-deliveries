@@ -24,13 +24,14 @@ the content (question/users, sources, architecture, grain rationale) already
 exists in `CLAUDE.md` / `docs/DESIGN.md` / `docs/decisions.md`.
 
 ## Track A — core order pipeline — Christ
-- [ ] `stg_olist__orders`, `stg_olist__order_items`
-- [ ] `silver_orders` (standardize, flag invalid rows)
-- [ ] `dim_date` (base: date spine, `is_weekend` — holiday flag comes from Track B)
-- [ ] `fact_order_item` (minimal: orders + items only, no other FKs yet —
+- [x] `stg_olist__orders`, `stg_olist__order_items` (Christ, 2026-11-28)
+- [x] `silver_orders` (standardize, flag invalid rows) (Christ, 2026-11-28)
+- [x] `dim_date` (base: date spine, `is_weekend` — holiday flag comes from Track B)
+      (Christ, 2026-11-28. Adam: add `is_brazil_holiday` to this same file)
+- [x] `fact_order_item` (minimal: orders + items only, no other FKs yet —
       include the core business rules here: `is_late`, `days_late`,
-      `delivery_days`)
-- [ ] First Dash chart: late rate by month
+      `delivery_days`) (Christ, 2026-11-28)
+- [x] First Dash chart: late rate by month (Christ, 2026-11-28)
 - [ ] Simulated watermark / cutoff-date logic **with an overlap window**
       re-pulling the last N days (CLAUDE.md 3.3 — named pair-scope
       requirement, not just "incremental")
