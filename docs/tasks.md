@@ -24,19 +24,24 @@ the content (question/users, sources, architecture, grain rationale) already
 exists in `CLAUDE.md` / `docs/DESIGN.md` / `docs/decisions.md`.
 
 ## Track A: core order pipeline (Christ)
-- [ ] `stg_olist__orders`, `stg_olist__order_items`
-- [ ] `silver_orders` (standardize, flag invalid rows)
-- [ ] `dim_date` (base: date spine, `is_weekend`, holiday flag comes from Track B)
-- [ ] `fact_order_item` (minimal: orders + items only, no other FKs yet;
+- [x] `stg_olist__orders`, `stg_olist__order_items` (Christ, 2026-11-28)
+- [x] `silver_orders` (standardize, flag invalid rows) (Christ, 2026-11-28)
+- [x] `dim_date` (base: date spine, `is_weekend`, holiday flag comes from Track B)
+      (Christ, 2026-11-28. Adam: add `is_brazil_holiday` to this same file)
+- [x] `fact_order_item` (minimal: orders + items only, no other FKs yet;
       include the core business rules here: `is_late`, `days_late`,
-      `delivery_days`)
-- [ ] First Dash chart: late rate by month
-- [ ] Simulated watermark / cutoff-date logic **with an overlap window**
+      `delivery_days`) (Christ, 2026-11-28)
+- [x] First Dash chart: late rate by month (Christ, 2026-11-28)
+- [x] Simulated watermark / cutoff-date logic **with an overlap window**
       re-pulling the last N days (CLAUDE.md 3.3, named pair-scope
-      requirement, not just "incremental")
-- [ ] `run_log` table
-- [ ] GitHub Actions daily cron
-- [ ] pytest tests for the extraction/staging path
+      requirement, not just "incremental") (Christ, 2026-11-28, see D20)
+- [x] `run_log` table (Christ, 2026-11-28)
+- [x] GitHub Actions daily cron (Christ, 2026-11-28. Written and the YAML
+      checked locally, but it has not run on GitHub yet: it needs the
+      `KAGGLE_API_TOKEN` repository secret and a merge to the default branch)
+- [x] pytest tests for the extraction/staging path (Christ, 2026-11-28.
+      17 tests in `tests/`, they cover extraction, run_log and a failing run.
+      Staging itself is covered by the dbt tests)
 
 ## Track B: supporting dimensions + both APIs (Adam)
 - [x] `stg_olist__products`, `stg_olist__sellers`, `stg_olist__customers`
@@ -63,12 +68,17 @@ exists in `CLAUDE.md` / `docs/DESIGN.md` / `docs/decisions.md`.
 - [ ] ≥8 dbt tests with severities + quarantine (each of us tests our own
       models); **must include at least one relationships/FK test**, named
       separately in the pair-scope requirements
-- [ ] ≥6 pytest unit tests total
-- [ ] Full idempotency proof (second run produces identical tables)
+- [x] ≥6 pytest unit tests total (17 so far, all from Christ's track;
+      Adam can add tests for the dimension and API code)
+- [ ] Full idempotency proof (second run produces identical tables), done
+      for the order pipeline by Christ, see `scripts/prove_idempotency.py` and
+      `docs/proof/idempotency_run.txt`. Repeat it once the dimensions and
+      APIs are wired in (add their tables to the script's `TABLES` list)
 - [ ] Wire `run_pipeline.py` for real: extract → `dbt run` → `dbt test` →
       load, writing a timestamped log and a rows extracted/loaded/quarantined
-      summary, currently still a stub; this is graded directly under
-      "Engineering" (one command, logging)
+      summary, done for the order path by Christ (extract, seed, run, test,
+      reconcile, run_log). Still missing: calling the two API extractors, and
+      a real quarantine count (it reports 0 for now)
 - [ ] `docs/architecture.png`: sources → raw → staging → warehouse →
       dashboard diagram (needed for the report's Architecture section)
 - [ ] `docs/schema.png`: star schema diagram, fact + dimensions, grain

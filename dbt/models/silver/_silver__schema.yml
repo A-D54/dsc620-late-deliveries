@@ -1,6 +1,29 @@
 version: 2
 
 models:
+  - name: silver_orders
+    description: >
+      Conformed orders, one row per order_id. Adds is_delivered and date_issue
+      (null when the dates look fine). Rows with a date_issue are kept, not
+      dropped.
+    columns:
+      - name: order_id
+        tests:
+          - unique
+          - not_null
+      - name: is_delivered
+        tests:
+          - not_null
+      - name: date_issue
+        tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - delivered_before_purchase
+                  - estimated_before_purchase
+                  - delivered_status_without_date
+                  - delivery_date_on_undelivered_status
+
   - name: silver_products
     description: Products conformed with English category name (with fallbacks).
     columns:

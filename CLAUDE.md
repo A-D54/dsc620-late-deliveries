@@ -126,6 +126,15 @@ key so overlap re-pulls update, not duplicate.
 to that cutoff (and re-pulls the last N days as the overlap). This makes the
 required "incremental extraction with a saved watermark and overlap window" real,
 and it pairs with the Scheduling extension (3.10).
+**How it is built (update by Christ, 2026-11-28, see D20).** `src/extract/olist_incremental.py`
+pulls from `raw_operational` with SQL into a `raw` schema (`raw.orders`,
+`raw.order_items`, each row with `_loaded_at`), as an upsert on `order_id`. The
+watermark and cutoff are saved in `pipeline.watermark` and every run writes
+`pipeline.run_log`, both inside `data/warehouse.duckdb`. Defaults: the cutoff
+moves 30 days per run, the overlap is 7 days. `stg_olist__orders` and
+`stg_olist__order_items` read from `raw`, so run models through
+`python run_pipeline.py`, not `dbt run` alone. Products, sellers and customers
+still read `raw_operational`.
 
 ### 3.4 Star schema + fact grain discipline
 **Pattern.** Pick ONE explicit grain for the fact table and state it. Every join to

@@ -1,0 +1,79 @@
+name: Daily pipeline
+
+# Runs the whole pipeline once a day. Each run moves the simulated cutoff
+# forward, so a new slice of orders arrives (decision D20). The warehouse file
+# holds the watermark and the run_log, so it is restored from the cache before
+# the run and saved again after a successful one.
+#
+# Needs one repository secret: KAGGLE_API_TOKEN (only used when there is no
+# cached warehouse yet, to download the Olist data).
+
+on:
+  schedule:
+    - cron: "17 5 * * *" # 05:17 UTC every day
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pipeline
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install requirements
+        run: pip install -r requirements.txt
+
+      - name: Unit tests
+        run: python -m pytest -q
+
+      - name: Restore the warehouse from the last run
+        uses: actions/cache/restore@v4
+        with:
+          path: data/warehouse.duckdb
+          key: warehouse-${{ github.run_id }}
+          restore-keys: warehouse-
+
+      - name: Run the pipeline
+        run: python run_pipeline.py
+
+      - name: Show the run_log
+        if: always()
+        run: |
+          python - <<'PY'
+          import duckdb, os
+          if os.path.exists("data/warehouse.duckdb"):
+              con = duckdb.connect("data/warehouse.duckdb", read_only=True)
+              for row in con.execute(
+                  "select run_id, status, cutoff_date, rows_extracted, rows_loaded, "
+                  "rows_quarantined from pipeline.run_log order by started_at desc limit 5"
+              ).fetchall():
+                  print(row)
+          PY
+
+      - name: Save the warehouse for the next run
+        uses: actions/cache/save@v4
+        with:
+          path: data/warehouse.duckdb
+          key: warehouse-${{ github.run_id }}
+
+      - name: Keep the run logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: run-logs
+          path: logs/*.log
+          if-no-files-found: ignore

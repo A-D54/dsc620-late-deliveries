@@ -20,41 +20,50 @@ Olist marketplace, and do public holidays make lateness worse?
 
 Bronze (raw files in `data/raw/`) to staging + silver (dbt, conform the data)
 to gold/dimensions + gold/facts (dbt, star schema) to the Dash dashboard. One
-DuckDB file (`data/warehouse.duckdb`), four schemas: `raw_operational`,
-`staging`, `silver`, `gold`. See [`CLAUDE.md`](CLAUDE.md) and
+DuckDB file (`data/warehouse.duckdb`) with the schemas `raw_operational` (the
+store's database), `raw` (incremental extract), `staging`, `silver`, `gold` and
+`pipeline` (watermark and `run_log`). See [`CLAUDE.md`](CLAUDE.md) and
 [`docs/DESIGN.md`](docs/DESIGN.md) for the full design and the reasoning
 behind it.
 
 ## How to run
 
-> **Status: partially runnable.** `run_pipeline.py` is still a stub (not
-> wired up yet, see `docs/tasks.md`), so for now run these steps directly.
-> Once that's done, this collapses to one command.
+> **Status:** the order pipeline runs end to end with one command. The two
+> APIs (holidays, FX), the seller history and the other charts are still being
+> added, see `docs/tasks.md`.
 
 ```bash
 pip install -r requirements.txt
 cp .env.example .env   # fill in your own Kaggle API token: kaggle.com/settings
-
-# Extract: pulls real data into data/raw/ and loads Olist into DuckDB.
-# Deterministic: you get the same data regardless of who runs this or when.
-python -m src.extract.olist_db
-python -m src.extract.holidays_api
-python -m src.extract.fx_api
-
-# Transform + load: builds the star schema in data/warehouse.duckdb
-dbt build --project-dir dbt --profiles-dir dbt
-
+python run_pipeline.py
 python dashboard/app.py
 ```
 
+Each run moves a simulated cutoff date forward by 30 days, so a new slice of
+orders arrives, and re-pulls the last 7 days as an overlap (decision D20).
+
+```bash
+python run_pipeline.py --no-advance   # same cutoff again, changes nothing
+python run_pipeline.py --full         # load everything up to the last order
+python scripts/prove_idempotency.py   # runs both and compares every table
+python -m pytest                      # unit tests
+```
+
+Every run writes a log to `logs/` and one row to `pipeline.run_log`, and exits
+with a non-zero code if a step or a dbt test fails. A GitHub Actions workflow
+(`.github/workflows/pipeline.yml`) runs it daily and needs a `KAGGLE_API_TOKEN`
+repository secret.
+
 `data/` is gitignored (rebuilt by re-running the above, never synced through
-git), so the first time you set this up you need to run the extraction
-steps yourself, even on a machine that already has the rest of the repo.
-For Olist specifically: if `data/raw/olist/*.csv` isn't already there and
-`KAGGLE_API_TOKEN` is set, the script downloads it automatically via the
-Kaggle API. Otherwise, download the dataset manually from
+git), so the first time you set this up on a machine, `run_pipeline.py` loads
+Olist for you. If `data/raw/olist/*.csv` isn't already there and
+`KAGGLE_API_TOKEN` is set, it downloads the dataset via the Kaggle API.
+Otherwise, download it manually from
 [kaggle.com/datasets/olistbr/brazilian-ecommerce](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
 and extract the CSVs into `data/raw/olist/` yourself first.
+
+The holiday and FX extractors (`python -m src.extract.holidays_api`,
+`python -m src.extract.fx_api`) are not part of `run_pipeline.py` yet.
 
 ## Screenshot
 

@@ -16,3 +16,13 @@ sources:
       - name: sellers
       - name: customers
       - name: product_category_name_translation
+
+  - name: raw
+    description: >
+      Orders and order items as extracted by src/extract/olist_incremental.py
+      (decision D20). Only the rows up to the current cutoff are here, and each
+      row carries _loaded_at. Built by run_pipeline.py, not by dbt.
+    schema: raw
+    tables:
+      - name: orders
+      - name: order_items

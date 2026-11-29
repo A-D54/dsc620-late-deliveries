@@ -1,0 +1,49 @@
+version: 2
+
+models:
+  - name: fact_order_item
+    description: >
+      Grain: one row per order item (order_id + order_item_id). is_late,
+      days_late and delivery_days are NULL unless the order was delivered.
+      Dates that are missing point at the 19000101 unknown member.
+    columns:
+      - name: order_id
+        tests:
+          - not_null
+      - name: order_item_id
+        tests:
+          - not_null
+      - name: purchase_date_key
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: estimated_date_key
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: delivered_date_key
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: order_status
+        tests:
+          - accepted_values:
+              arguments:
+                values: [delivered, shipped, canceled, unavailable, invoiced, processing, created, approved]
+      - name: price
+        tests:
+          - not_null
+          - non_negative
+      - name: freight_value
+        tests:
+          - not_null
+          - non_negative
