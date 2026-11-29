@@ -98,9 +98,11 @@ exists in `CLAUDE.md` / `docs/DESIGN.md` / `docs/decisions.md`.
       still need to actually capture and add that file
 - [ ] Add the instructor as a collaborator on the private GitHub repo (get
       his username off Blackboard); required since the repo is private
-- [ ] Add `KAGGLE_API_TOKEN` as a repository secret and trigger the
+- [x] Add `KAGGLE_API_TOKEN` as a repository secret and trigger the
       `Daily pipeline` workflow once by hand from the Actions tab to confirm
-      it runs on GitHub, not just locally
+      it runs on GitHub, not just locally (Adam, 2026-11-29: confirmed a
+      clean cold start, run_log shows status=success, cutoff 2016-10-03,
+      28 extracted / 28 loaded / 0 quarantined)
 - [ ] Tag `v1.0`
 
 ## Presentation prep (joint)
