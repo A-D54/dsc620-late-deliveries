@@ -52,3 +52,40 @@ models:
         tests:
           - unique
           - not_null
+
+  - name: silver_holidays
+    description: One row per date Brazil observes a public holiday.
+    columns:
+      - name: holiday_date
+        tests:
+          - unique
+          - not_null
+
+  - name: silver_fx_rates
+    description: >
+      One row per date in the pulled range, BRL->USD, with weekend/holiday
+      gaps filled by carrying the last known rate forward (D8).
+    columns:
+      - name: rate_date
+        tests:
+          - unique
+          - not_null
+      - name: usd_rate
+        tests:
+          - not_null
+
+  - name: silver_seller_rolling_on_time_rate
+    description: >
+      One row per (seller, order): the seller's cumulative on-time rate as
+      of that order, ordered by purchase date. Feeds the History extension
+      (CLAUDE.md 3.7). Arithmetic only, no tier banding here.
+    columns:
+      - name: seller_id
+        tests:
+          - not_null
+      - name: order_id
+        tests:
+          - not_null
+      - name: rolling_on_time_rate
+        tests:
+          - not_null
