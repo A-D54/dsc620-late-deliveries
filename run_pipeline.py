@@ -75,6 +75,40 @@ def ensure_operational_db(logger: logging.Logger) -> None:
     olist_db.load_into_duckdb()
 
 
+def table_ready(table: str) -> bool:
+    con = duckdb.connect(str(DB_PATH), read_only=True)
+    try:
+        found = con.execute(
+            "select count(*) from information_schema.tables "
+            "where table_schema = 'raw_operational' and table_name = ?",
+            [table],
+        ).fetchone()[0]
+    finally:
+        con.close()
+    return found == 1
+
+
+def ensure_holidays_and_fx(logger: logging.Logger) -> None:
+    """Both APIs give a fixed historical range (D18), so one pull is enough;
+    re-run only if raw_operational.holidays/fx_rates are missing."""
+    from src.extract import fx_api, holidays_api
+
+    if table_ready("holidays"):
+        logger.info("holidays already loaded, skipping the Nager.Date pull")
+    else:
+        logger.info("holidays missing, pulling from Nager.Date and loading it")
+        years = list(range(2015, 2025))
+        holidays_api.extract(years)
+        holidays_api.load_into_duckdb()
+
+    if table_ready("fx_rates"):
+        logger.info("fx rates already loaded, skipping the Frankfurter pull")
+    else:
+        logger.info("fx rates missing, pulling from Frankfurter and loading them")
+        fx_api.extract("2016-09-01", "2018-11-12")
+        fx_api.load_into_duckdb()
+
+
 def extract(logger: logging.Logger, args: argparse.Namespace):
     from src.extract.manifest import append_entry
     from src.extract.olist_incremental import extract_incremental
@@ -131,7 +165,7 @@ def reconcile(logger: logging.Logger, result, quarantined: int = 0) -> None:
         raise PipelineError("rows extracted do not equal rows loaded plus quarantined")
 
 
-def run_dbt(logger: logging.Logger, command: str) -> str:
+def run_dbt(logger: logging.Logger, command: str, strict: bool = True) -> str:
     from dbt.cli.main import dbtRunner
 
     outcome = dbtRunner().invoke([command, *DBT_ARGS])
@@ -145,6 +179,16 @@ def run_dbt(logger: logging.Logger, command: str) -> str:
     if not outcome.success:
         if outcome.exception:
             logger.error("dbt %s raised: %s", command, outcome.exception)
+        if not strict:
+            # Expected on a brand new warehouse: dim_seller/fact_order_item
+            # ref() dim_seller_history, which the snapshot step right after
+            # this call is what actually creates. A second dbt run, once
+            # the snapshot exists, builds those two cleanly.
+            logger.warning(
+                "dbt %s had failures, continuing (expected before the first snapshot)",
+                command,
+            )
+            return summary
         raise PipelineError(f"dbt {command} failed ({summary})")
     return summary
 
@@ -189,12 +233,20 @@ def main(argv: list[str] | None = None) -> int:
     message = ""
     try:
         ensure_operational_db(logger)
+        ensure_holidays_and_fx(logger)
         result = extract(logger, args)
         reconcile(logger, result)
         seed = run_dbt(logger, "seed")
+        # dim_seller's history comes from a dbt snapshot (the History
+        # extension, D5/D21), and a snapshot can only read a model that
+        # already exists as a table. So: build everything once, snapshot
+        # the now-fresh int_seller_on_time_tier, then build again so
+        # dim_seller and fact_order_item pick up the snapshot's output.
+        run_dbt(logger, "run", strict=False)
+        snapshot = run_dbt(logger, "snapshot")
         run = run_dbt(logger, "run")
         tests = run_dbt(logger, "test")
-        message = f"dbt seed: {seed}; run: {run}; test: {tests}"
+        message = f"dbt seed: {seed}; run: {run}; snapshot: {snapshot}; test: {tests}"
     except PipelineError as error:
         status, message = "failed", str(error)
         logger.error("run failed: %s", message)
