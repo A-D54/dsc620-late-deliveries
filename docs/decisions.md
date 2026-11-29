@@ -421,3 +421,78 @@ simplification. The scheduled run starts on a clean machine, so the workflow
 caches `data/warehouse.duckdb` between runs to keep the watermark. A fresh
 start (no watermark) loads the first `advance_days` of orders, and
 `--full` catches up to the last order in one run.
+
+## D21. Seller History extension: check-strategy snapshot, backdated first version
+Date: 2026-11-29 | Status: Accepted
+Context: Built out the History extension (CLAUDE.md 3.7, D5): a dbt snapshot
+of `dim_seller` on a derived `on_time_tier`, with `fact_order_item` joining to
+the version in effect on the order's purchase date. A `dbt snapshot` using the
+`check` strategy stamps a brand new row's `dbt_valid_from` with the wall-clock
+time of whichever run first captured it, not any date meaningful to the order
+data (2016-2018). Left as-is, every order purchased before this project's
+first-ever snapshot run would fall outside that first version's
+`[effective_from, effective_to)` range and silently fall back to the unknown
+seller, which is wrong for nearly the whole fact table.
+Decision: `int_seller_on_time_tier` (gold) holds one row per seller: the
+current tier computed from everything loaded into `raw.orders` so far.
+`dbt/snapshots/dim_seller_history.sql` snapshots it with the `check` strategy
+on `on_time_tier`. `dim_seller.sql` then backdates each seller's EARLIEST
+version's `effective_from` to `1900-01-01` (the same unknown-date sentinel
+year used elsewhere, e.g. `dim_date`'s `19000101`), while later versions (an
+actual tier change caught by a later snapshot run) keep their real
+`dbt_valid_from`. Sellers with no delivered orders yet (no history row at all)
+get a single synthetic `Unrated` version spanning all time, so they still
+appear in the dimension instead of being dropped.
+Rationale: Backdating only the first version is a one-line, clearly-documented
+simplification (same spirit as D20's own "we accept the simplification" on
+in-flight orders) that makes the point-in-time join behave correctly for the
+entire historical backfill, while still letting genuine tier changes on later
+simulated days show up as real, correctly-timestamped new versions.
+Alternatives rejected: a `timestamp` strategy with a custom `updated_at`
+sourced from each seller's order history (considered using "most recent order
+date so far"); rejected because that value does not strictly increase between
+snapshot runs in the way dbt's timestamp strategy requires to detect a change,
+and does not solve the backdating problem either (it would still land somewhere
+in the middle of a seller's order history, not before it). Leaving early orders
+pointed at the unknown seller (no backdating): technically simplest, but would
+make the fact table misleading for most of its history, not just a handful of
+edge rows.
+Consequences: `dim_seller`'s `effective_from` for the first known tier of any
+seller reads `1900-01-01`, not the date that seller was first evaluated. A
+`seller_key` is `md5(seller_id || '|' || effective_from)`, so this is stable
+across runs as long as no new tier change is detected. `run_pipeline.py` runs
+`dbt run` once (non-strict, since `dim_seller`/`fact_order_item` fail on a
+machine that has never snapshotted before), then `dbt snapshot`, then `dbt run`
+again so those two models pick up the snapshot's output.
+
+## D22. FX pull covers the real order range, not just the proposal's proof window
+Date: 2026-11-29 | Status: Accepted
+Context: The Milestone 0 proposal proof pulled Frankfurter rates for
+2023-01-01 to 2023-05-01, comfortably over 50 records for the "prove you can
+reach each source" requirement. The real `price_usd`/`freight_usd` as-of join
+(D8) needs a rate for every order's purchase date, and Olist's orders run
+2016-09-04 to 2018-11-12 (confirmed by querying `raw_operational.orders`), a
+window the proposal's proof pull does not cover at all.
+Decision: `src/extract/fx_api.py`'s real run now pulls 2016-09-01 to
+2018-11-12 (563 trading days from the API, carried forward to 647 calendar
+days in `silver_fx_rates` once weekends/holidays are filled, D8). The old
+2023 proof window is left alone, not deleted; it was genuine proof for the
+proposal milestone and `load_into_duckdb()` just unions whatever JSON files
+are present, so the extra unused 2023 rows do no harm.
+Rationale: A proof-of-access pull for one milestone and the data actually
+needed to run the real pipeline are different things, and conflating them
+(stretching the one pull to cover both) would have made the proposal's
+"pull 50+ real records" proof depend on knowing the full project's date range
+up front, which had not been decided yet in November. Also added a loader
+step to both API extractors (`load_into_duckdb()`, mirroring `olist_db.py`),
+completing the Option (a) placeholder from D18: holidays flatten straight
+into one row per record; FX flattens the nested `rates` map into one row per
+date.
+Alternatives rejected: re-running the original 2023 pull and hoping it
+happened to overlap the order range (it does not, and guessing would have
+been worse than just querying the real min/max order date first).
+Consequences: `raw_operational.fx_rates` now has 647 rows spanning the full
+order history; `silver_fx_rates.is_carried_forward` is true for 1,784 of
+those, days Frankfurter has no quote for (weekends and Brazilian bank
+holidays affecting trading). `raw_operational.holidays` needed no equivalent
+change, since the original 2015-2024 pull already covers the order range.

@@ -47,46 +47,60 @@ exists in `CLAUDE.md` / `docs/DESIGN.md` / `docs/decisions.md`.
 - [x] `stg_olist__products`, `stg_olist__sellers`, `stg_olist__customers`
 - [x] `silver_products` (+ category translation)
 - [x] `silver_sellers` / `silver_customers` (+ region seed join)
-- [x] `dim_product`, `dim_customer`, `dim_seller` (static first, no SCD2 yet)
+- [x] `dim_product`, `dim_customer` (static), `dim_seller` (SCD2, see below)
 - [x] Unknown-member `-1` row in every dimension
-- [ ] `stg_holidays`, `stg_fx`
-- [ ] `silver_fx_rates` (carry-forward fill for gaps)
-- [ ] `dim_date.is_brazil_holiday` (coordinate with Christ once `dim_date` skeleton exists)
-- [ ] `price_usd` / `freight_usd` as-of join
-- [ ] `silver_seller_rolling_on_time_rate`
-- [ ] `int_seller_on_time_tier` + dbt snapshot (History/SCD2 extension)
-- [ ] Point-in-time join in `fact_order_item` for the seller SCD2
-- [ ] 2nd and 3rd Dash charts + callbacks
+- [x] `stg_holidays`, `stg_fx` (Adam, 2026-11-29. Also added the `load_into_duckdb()`
+      step to both API extractors, the D18 placeholder; `run_pipeline.py` now
+      pulls both on a fresh machine)
+- [x] `silver_fx_rates` (carry-forward fill for gaps) (Adam, 2026-11-29)
+- [x] `dim_date.is_brazil_holiday` (Adam, 2026-11-29)
+- [x] `price_usd` / `freight_usd` as-of join (Adam, 2026-11-29, in `fact_order_item`)
+- [x] `silver_seller_rolling_on_time_rate` (Adam, 2026-11-29)
+- [x] `int_seller_on_time_tier` + dbt snapshot (History/SCD2 extension)
+      (Adam, 2026-11-29, see D21: `dbt/snapshots/dim_seller_history.sql`)
+- [x] Point-in-time join in `fact_order_item` for the seller SCD2 (Adam, 2026-11-29)
+- [x] 2nd and 3rd Dash charts + callbacks (Adam, 2026-11-29: late rate by
+      product category, sortable; late rate by region x holiday, with a
+      seller-region/customer-region toggle)
 
 ## Integration (joint, ~Dec 1-2)
-- [ ] Wire `fact_order_item`'s remaining FKs (seller/product/customer keys,
-      holiday flag, USD measures). Do this one together, not in parallel,
-      since you're both touching the same file
-- [ ] Row-count checks before/after each join
+- [x] Wire `fact_order_item`'s remaining FKs (seller/product/customer keys,
+      holiday flag, USD measures). Done by Adam once both tracks had merged
+      to master, since Track A's minimal fact was already in and Track B's
+      dimensions were the only missing piece; not done jointly in person as
+      planned, but nothing in the file was in flux on both sides at once
+- [x] Row-count checks before/after each join (112,650 rows before and after,
+      see docs/worklog.md)
 
 ## Tests & polish (joint, near the end)
-- [ ] ≥8 dbt tests with severities + quarantine (each of us tests our own
-      models); **must include at least one relationships/FK test**, named
-      separately in the pair-scope requirements
-- [x] ≥6 pytest unit tests total (17 so far, all from Christ's track;
-      Adam can add tests for the dimension and API code)
-- [ ] Full idempotency proof (second run produces identical tables), done
-      for the order pipeline by Christ, see `scripts/prove_idempotency.py` and
-      `docs/proof/idempotency_run.txt`. Repeat it once the dimensions and
-      APIs are wired in (add their tables to the script's `TABLES` list)
-- [ ] Wire `run_pipeline.py` for real: extract → `dbt run` → `dbt test` →
-      load, writing a timestamped log and a rows extracted/loaded/quarantined
-      summary, done for the order path by Christ (extract, seed, run, test,
-      reconcile, run_log). Still missing: calling the two API extractors, and
-      a real quarantine count (it reports 0 for now)
+- [ ] ≥8 dbt tests with severities + quarantine (we have 87 dbt tests
+      passing across both tracks now, including several relationships
+      tests, but none of them quarantine yet, they all stop the run.
+      Still open: real quarantine logic, `rows_quarantined` reports 0)
+- [x] ≥6 pytest unit tests total (17, all from Christ's track; still true
+      that Adam's dimension/API code has no pytest coverage of its own,
+      it is covered by the 87 dbt tests instead)
+- [x] Full idempotency proof (second run produces identical tables), see
+      `scripts/prove_idempotency.py` and `docs/proof/idempotency_run.txt`.
+      Started by Christ for the order pipeline, extended by Adam (2026-11-29)
+      to cover every Track B table too, all identical across two runs
+- [x] Wire `run_pipeline.py` for real: extract → `dbt seed/run/snapshot/test`,
+      writing a timestamped log and a rows extracted/loaded/quarantined
+      summary. Christ built the order path; Adam added the two API loaders
+      and the snapshot step (2026-11-29). Still missing: a real quarantine
+      count (it reports 0 for now)
 - [ ] `docs/architecture.png`: sources → raw → staging → warehouse →
       dashboard diagram (needed for the report's Architecture section)
 - [ ] `docs/schema.png`: star schema diagram, fact + dimensions, grain
       labeled (needed for the report's Data model section)
 - [ ] Finalize README: verify the run instructions actually work from a
-      clean clone, add the required dashboard screenshot
+      clean clone. README now points at `docs/screenshots/dashboard.png`;
+      still need to actually capture and add that file
 - [ ] Add the instructor as a collaborator on the private GitHub repo (get
       his username off Blackboard); required since the repo is private
+- [ ] Add `KAGGLE_API_TOKEN` as a repository secret and trigger the
+      `Daily pipeline` workflow once by hand from the Actions tab to confirm
+      it runs on GitHub, not just locally
 - [ ] Tag `v1.0`
 
 ## Presentation prep (joint)
