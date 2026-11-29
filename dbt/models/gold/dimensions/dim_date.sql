@@ -1,8 +1,7 @@
 -- Gold: one row per calendar date, plus the 19000101 unknown member that the
 -- fact table points at when a date is missing. The spine runs from the first
 -- purchase to the last estimated or delivered date in the data.
--- is_brazil_holiday is not here yet, it comes from the holidays API (Track B)
--- and gets added to this file.
+-- is_brazil_holiday comes from the Nager.Date API, via silver_holidays.
 
 with bounds as (
     select
@@ -26,13 +25,15 @@ with_unknown as (
 )
 
 select
-    cast(strftime(full_date, '%Y%m%d') as integer) as date_key,
-    full_date,
-    isodow(full_date) in (6, 7) as is_weekend,
-    year(full_date) as year,
-    quarter(full_date) as quarter,
-    month(full_date) as month,
-    strftime(full_date, '%Y-%m') as year_month,
-    dayname(full_date) as day_name,
-    is_unknown
-from with_unknown
+    cast(strftime(w.full_date, '%Y%m%d') as integer) as date_key,
+    w.full_date,
+    isodow(w.full_date) in (6, 7) as is_weekend,
+    year(w.full_date) as year,
+    quarter(w.full_date) as quarter,
+    month(w.full_date) as month,
+    strftime(w.full_date, '%Y-%m') as year_month,
+    dayname(w.full_date) as day_name,
+    h.holiday_date is not null as is_brazil_holiday,
+    w.is_unknown
+from with_unknown w
+left join {{ ref('silver_holidays') }} h on h.holiday_date = w.full_date

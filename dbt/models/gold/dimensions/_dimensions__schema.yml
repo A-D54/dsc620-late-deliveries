@@ -17,6 +17,9 @@ models:
       - name: is_weekend
         tests:
           - not_null
+      - name: is_brazil_holiday
+        tests:
+          - not_null
 
   - name: dim_product
     description: Product dimension, static (no SCD2). Includes the -1 unknown member.
@@ -36,12 +39,36 @@ models:
           - unique
           - not_null
 
-  - name: dim_seller
+  - name: int_seller_on_time_tier
     description: >
-      Seller dimension, static version (SCD2 replaces this once the History
-      extension lands). Includes the -1 unknown member.
+      One row per seller: the current Good/Average/Poor tier from its
+      rolling on-time rate. Feeder for the dim_seller_history snapshot.
     columns:
       - name: seller_id
         tests:
           - unique
+          - not_null
+      - name: on_time_tier
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [Good, Average, Poor]
+
+  - name: dim_seller
+    description: >
+      Seller dimension, SCD2 on the derived on_time_tier (CLAUDE.md 3.7, D5,
+      D21). seller_key is the surrogate key (hash of seller_id and
+      effective_from); fact_order_item joins to it with a point-in-time
+      join, not a plain equi-join. Includes the -1 unknown member.
+    columns:
+      - name: seller_key
+        tests:
+          - unique
+          - not_null
+      - name: seller_id
+        tests:
+          - not_null
+      - name: on_time_tier
+        tests:
           - not_null

@@ -16,6 +16,8 @@ sources:
       - name: sellers
       - name: customers
       - name: product_category_name_translation
+      - name: holidays
+      - name: fx_rates
 
   - name: raw
     description: >

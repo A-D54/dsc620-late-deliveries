@@ -28,10 +28,6 @@ behind it.
 
 ## How to run
 
-> **Status:** the order pipeline runs end to end with one command. The two
-> APIs (holidays, FX), the seller history and the other charts are still being
-> added, see `docs/tasks.md`.
-
 ```bash
 pip install -r requirements.txt
 cp .env.example .env   # fill in your own Kaggle API token: kaggle.com/settings
@@ -39,6 +35,11 @@ python run_pipeline.py
 python dashboard/app.py
 ```
 
+`run_pipeline.py` loads all three sources on a fresh machine (Olist via Kaggle,
+then Brazil holidays from Nager.Date and BRL->USD rates from Frankfurter, both
+pulled once since they cover a fixed historical range, see D18), extracts the
+next window of orders, runs `dbt seed`, `dbt run`, `dbt snapshot` (the seller
+History extension) and `dbt test`, and writes one row to `pipeline.run_log`.
 Each run moves a simulated cutoff date forward by 30 days, so a new slice of
 orders arrives, and re-pulls the last 7 days as an overlap (decision D20).
 
@@ -62,12 +63,9 @@ Otherwise, download it manually from
 [kaggle.com/datasets/olistbr/brazilian-ecommerce](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
 and extract the CSVs into `data/raw/olist/` yourself first.
 
-The holiday and FX extractors (`python -m src.extract.holidays_api`,
-`python -m src.extract.fx_api`) are not part of `run_pipeline.py` yet.
-
 ## Screenshot
 
-> TODO, add once the dashboard exists.
+![Dashboard](docs/screenshots/dashboard.png)
 
 ## Repository layout
 

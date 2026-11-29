@@ -472,3 +472,65 @@ Adam's new tables should be added to `TABLES` in
 
 **Next:** open the PR from `track-a/core-orders` into `master`, then the joint
 integration of the remaining keys into `fact_order_item`.
+
+## 2026-11-29, update by Adam: rest of Track B, plus the integration step
+
+Track A's PR merged into master. Pulled master, branched
+`track-b/apis-and-history` off it, and finished everything left on Track B,
+plus the integration step that was supposed to be joint (see the note in
+`tasks.md`, nothing in `fact_order_item` was in flux on Christ's side at the
+same time, so there was nothing to actually coordinate on this round).
+
+What's new:
+- `stg_holidays`/`stg_fx`, `silver_holidays` (one row per date, collapsing
+  same-day regional holidays), `silver_fx_rates` (carry-forward fill, D8).
+  Added a `load_into_duckdb()` step to both API extractors, finishing the D18
+  placeholder. Also realized the FX extractor's real pull needs to actually
+  cover the order date range: queried `raw_operational.orders` directly
+  (2016-09-04 to 2018-11-12) and re-pulled Frankfurter for that span instead
+  of the 2023 window used for the proposal's proof. See D22.
+- `dim_date.is_brazil_holiday`, and `price_usd`/`freight_usd` in
+  `fact_order_item` (BRL amount times the as-of USD rate).
+- The History extension: `silver_seller_rolling_on_time_rate`,
+  `int_seller_on_time_tier`, and `dbt/snapshots/dim_seller_history.sql`
+  (check strategy on `on_time_tier`). Rewrote `dim_seller` to read from the
+  snapshot with a real surrogate key and a point-in-time join from
+  `fact_order_item`. Hit a real design problem here: dbt's check strategy
+  timestamps a new version with wall-clock time, which is nowhere near the
+  2016-2018 order dates, so without a fix almost every order would miss the
+  join and fall back to the unknown seller. Fixed by backdating each
+  seller's first version to 1900-01-01 (D21); later genuine tier changes
+  keep their real timestamp.
+- Wired `fact_order_item`'s remaining FKs: `product_id`, `customer_unique_id`
+  (joined through `stg_olist__customers` for the `customer_id` ->
+  `customer_unique_id` mapping), `seller_key` with the point-in-time join.
+  Row count held at 112,650 before and after every join, checked directly.
+- `run_pipeline.py`: added `ensure_holidays_and_fx` (pulls both APIs once,
+  skips if already loaded, since their range is fixed per D18/D22), and
+  changed the dbt sequence to `seed -> run (non-strict) -> snapshot -> run ->
+  test`, since `dim_seller`/`fact_order_item` ref the snapshot's output,
+  which does not exist until the first `dbt snapshot` call. Tested this
+  bootstrap path for real: dropped `dim_seller_history`/`dim_seller`/
+  `fact_order_item` and re-ran from that state, confirmed it self-heals
+  (first run fails only those two models as expected, second run after the
+  snapshot builds them cleanly) and lands on the same row counts either way.
+- 2nd and 3rd Dash charts: late rate by product category (radio toggle:
+  sort by rate or by volume) and late rate by region x holiday purchase
+  date (radio toggle: seller region or customer region), both as real dbt
+  callbacks, not static figures. Checked in the browser, including clicking
+  both toggles.
+- Extended `scripts/prove_idempotency.py`'s `TABLES` to cover every new
+  silver/gold table and re-ran it: every table identical across two runs.
+- `dbt build` now passes 110 (1 seed, 1 snapshot, 6 gold tables, 15
+  staging/silver views, 87 tests). All 17 pytest tests still pass.
+
+Left open, logged in `tasks.md`: real quarantine logic (still reports 0),
+`docs/architecture.png`/`docs/schema.png`, the instructor as a collaborator,
+the `KAGGLE_API_TOKEN` repo secret plus a manual Actions run, and tagging
+`v1.0`. The README now points at `docs/screenshots/dashboard.png`, which
+still needs to actually be captured and added, a real screenshot of
+`python dashboard/app.py` running, not a generated one.
+
+**Next:** open a PR for `track-b/apis-and-history` into `master`, same review
+flow as the last two. Once that is in, the two of us are down to tests/polish
+and report/slides, nothing structural left to build.

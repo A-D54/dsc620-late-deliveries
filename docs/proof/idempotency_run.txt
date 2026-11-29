@@ -1,23 +1,27 @@
 
 $ python run_pipeline.py --full
-  extract: cutoff 2018-10-17, window from 2016-10-15 08:25:27, watermark 2016-10-22 08:25:27 -> 2018-10-17 17:30:18
-  extract: 99114 orders pulled (99113 new, 1 re-pulled from the overlap), 112281 items
-  reconcile: extracted 211395, loaded 211395, quarantined 0 -> OK
+  extract: cutoff 2018-10-17, window from 2018-10-10 17:30:18, watermark 2018-10-17 17:30:18 -> 2018-10-17 17:30:18
+  extract: 2 orders pulled (0 new, 2 re-pulled from the overlap), 0 items
+  reconcile: extracted 2, loaded 2, quarantined 0 -> OK
   dbt seed: 1 success
-  dbt run: 8 success
-  dbt test: 42 pass
-  run_log: wrote 20261128_165949_dff13d (success)
-  pipeline run 20261128_165949_dff13d finished: success
+  dbt run: 21 success
+  dbt snapshot: 1 success
+  dbt run: 21 success
+  dbt test: 87 pass
+  run_log: wrote 20261129_110103_6603ce (success)
+  pipeline run 20261129_110103_6603ce finished: success
 
 $ python run_pipeline.py --no-advance
   extract: cutoff 2018-10-17, window from 2018-10-10 17:30:18, watermark 2018-10-17 17:30:18 -> 2018-10-17 17:30:18
   extract: 2 orders pulled (0 new, 2 re-pulled from the overlap), 0 items
   reconcile: extracted 2, loaded 2, quarantined 0 -> OK
   dbt seed: 1 success
-  dbt run: 8 success
-  dbt test: 42 pass
-  run_log: wrote 20261128_170035_2fc82c (success)
-  pipeline run 20261128_170035_2fc82c finished: success
+  dbt run: 21 success
+  dbt snapshot: 1 success
+  dbt run: 21 success
+  dbt test: 87 pass
+  run_log: wrote 20261129_110121_5ba90a (success)
+  pipeline run 20261129_110121_5ba90a finished: success
 
 table                              run 1 rows run 2 rows  same content
 raw.orders                             99,441     99,441  yes
@@ -25,7 +29,17 @@ raw.order_items                       112,650    112,650  yes
 staging.stg_olist__orders              99,441     99,441  yes
 staging.stg_olist__order_items        112,650    112,650  yes
 silver.silver_orders                   99,441     99,441  yes
+silver.silver_products                 32,951     32,951  yes
+silver.silver_sellers                   3,095      3,095  yes
+silver.silver_customers                96,096     96,096  yes
+silver.silver_holidays                    140        140  yes
+silver.silver_fx_rates                  2,431      2,431  yes
+silver.silver_seller_rolling_on_time_rate     97,811     97,811  yes
 gold.dim_date                             801        801  yes
+gold.dim_product                       32,952     32,952  yes
+gold.dim_customer                      96,097     96,097  yes
+gold.int_seller_on_time_tier            2,970      2,970  yes
+gold.dim_seller                         3,096      3,096  yes
 gold.fact_order_item                  112,650    112,650  yes
 
 IDEMPOTENT

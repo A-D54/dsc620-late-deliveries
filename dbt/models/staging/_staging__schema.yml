@@ -77,3 +77,24 @@ models:
       - name: order_item_id
         tests:
           - not_null
+
+  - name: stg_holidays
+    description: 1:1 staging over raw_operational.holidays (Nager.Date, Brazil).
+    columns:
+      - name: holiday_date
+        tests:
+          - not_null
+      - name: holiday_name
+        tests:
+          - not_null
+
+  - name: stg_fx
+    description: 1:1 staging over raw_operational.fx_rates (Frankfurter, BRL->USD).
+    columns:
+      - name: rate_date
+        tests:
+          - unique
+          - not_null
+      - name: usd_rate
+        tests:
+          - not_null
