@@ -95,9 +95,15 @@ exists in `CLAUDE.md` / `docs/DESIGN.md` / `docs/decisions.md`.
       since this machine has no graphviz/matplotlib/kaleido toolchain)
 - [x] `docs/schema.png`: star schema diagram, fact + dimensions, grain
       labeled (Adam, 2026-12-03, same script)
-- [ ] Finalize README: verify the run instructions actually work from a
-      clean clone. README now points at `docs/screenshots/dashboard.png`;
-      still need to actually capture and add that file
+- [x] Finalize README: verify the run instructions actually work from a
+      clean clone (Adam, 2026-12-03: cloned into a scratch directory, fresh
+      venv, no `.env`, manually placed the Olist CSVs the README's fallback
+      describes since no real Kaggle token exists on this machine either;
+      `run_pipeline.py`, `pytest`, and the dashboard build all worked with
+      no fixes needed, even against newer unpinned dbt-core/duckdb/pandas
+      versions than this machine has installed). README now points at
+      `docs/screenshots/dashboard.png`; still need to actually capture and
+      add that file
 - [ ] Add the instructor as a collaborator on the private GitHub repo (get
       his username off Blackboard); required since the repo is private
 - [x] Add `KAGGLE_API_TOKEN` as a repository secret and trigger the
@@ -120,5 +126,13 @@ exists in `CLAUDE.md` / `docs/DESIGN.md` / `docs/decisions.md`.
 
 ## Still open (carried over)
 - [ ] Verify the Olist/Kaggle dataset license line
-- [ ] Decide `is_late` handling for undelivered orders (NULL vs. excluded). See `docs/decisions.md` D9
-- [ ] Reassess whether History stays in scope given the timeline (CLAUDE.md §6 already flags it as droppable). If Track B is running behind by Dec 4, drop this first: dbt + Scheduling already satisfy the two-extension requirement
+- [x] Decide `is_late` handling for undelivered orders (NULL vs. excluded).
+      Decided and built per D9: `fact_order_item.is_late` is a plain
+      `delivered_date > estimated_date` comparison, and `delivered_date` is
+      only ever populated for orders where `is_delivered` is true, so it is
+      NULL (not false, not excluded) for every undelivered order. Confirmed
+      directly against the warehouse, not just by reading the decision
+- [x] Reassess whether History stays in scope given the timeline. Moot now:
+      it is built (SCD2 `dim_seller` via a real dbt snapshot, confirmed
+      3,096 rows with real Good/Average/Poor/Unrated tiers) and nobody fell
+      behind, so there is nothing left to drop
