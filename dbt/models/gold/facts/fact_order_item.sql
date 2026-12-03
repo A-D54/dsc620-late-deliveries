@@ -16,13 +16,23 @@
 --
 -- price_usd/freight_usd convert the BRL amounts using the Frankfurter rate
 -- as of the purchase date, carried forward over gaps (D8, silver_fx_rates).
+--
+-- Quarantine (CLAUDE.md 3.8, D23): orders in quarantine_orders (a date that
+-- genuinely conflicts with the order's status) and items in
+-- quarantine_order_items (a negative price or freight_value) are excluded
+-- below, not just nulled out. Their rows still exist in staging/silver, with
+-- a reason, for review; they just never reach the trusted fact.
 
 with items as (
     select * from {{ ref('stg_olist__order_items') }}
+    where (order_id, order_item_id) not in (
+        select order_id, order_item_id from {{ ref('quarantine_order_items') }}
+    )
 ),
 
 orders as (
     select * from {{ ref('silver_orders') }}
+    where order_id not in (select order_id from {{ ref('quarantine_orders') }})
 ),
 
 customers as (

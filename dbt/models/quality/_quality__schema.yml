@@ -1,0 +1,43 @@
+version: 2
+
+models:
+  - name: quarantine_orders
+    description: >
+      Orders excluded from fact_order_item because their dates genuinely
+      conflict with their status (CLAUDE.md 3.8's quarantine severity), not
+      just missing data. Every row has a reason.
+    columns:
+      - name: order_id
+        tests:
+          - unique
+          - not_null
+      - name: reason
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - delivered_before_purchase
+                  - estimated_before_purchase
+                  - delivery_date_on_undelivered_status
+
+  - name: quarantine_order_items
+    description: >
+      Order items excluded from fact_order_item for a negative price or
+      freight_value. Every row has a reason.
+    columns:
+      - name: order_id
+        tests:
+          - not_null
+      - name: order_item_id
+        tests:
+          - not_null
+      - name: reason
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - negative_price
+                  - negative_freight_value
+                  - negative_price_and_freight

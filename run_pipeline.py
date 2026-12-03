@@ -1,13 +1,19 @@
 """One command: extract -> transform -> test, with a log and a run_log row.
 
 What a run does:
-1. Makes sure the operational database exists (downloads Olist from Kaggle and
-   loads it into DuckDB only if it is missing).
+1. Makes sure the operational database and both APIs are loaded (downloads
+   Olist from Kaggle, pulls holidays/FX, only if any is missing).
 2. Extracts the next window of orders and items into the raw schema, using the
    saved watermark, the overlap window and a cutoff that moves forward each run.
-3. Checks that rows extracted = rows loaded + rows quarantined.
-4. Runs dbt seed and dbt run (transform), then dbt test.
-5. Writes one row to pipeline.run_log, also when the run failed.
+3. Checks that rows extracted = rows loaded at the raw layer (always true: raw
+   never quarantines anything, by design, see CLAUDE.md 2).
+4. Runs dbt seed, dbt run, dbt snapshot (the seller History extension), dbt run
+   again, then dbt test.
+5. Counts the order items quality has quarantined out of fact_order_item (D23)
+   and writes one row to pipeline.run_log, also when the run failed. This
+   count is a separate, downstream thing from step 3's reconciliation: raw
+   accepts every row by construction, quarantine happens later, between
+   silver and gold.
 
 It exits with a non-zero code when anything fails, including a dbt test.
 
@@ -193,6 +199,31 @@ def run_dbt(logger: logging.Logger, command: str, strict: bool = True) -> str:
     return summary
 
 
+def count_quarantined(logger: logging.Logger) -> int:
+    """Items excluded from fact_order_item by quality.quarantine_orders or
+    quality.quarantine_order_items (CLAUDE.md 3.8, D23). Item count, not
+    order count, so it is directly comparable to rows_extracted/rows_loaded.
+    Returns 0 if the quarantine tables do not exist yet (a run that failed
+    before dbt ever built them). Not read_only: dbt's own duckdb connection
+    is still open in this process at this point, and DuckDB refuses a second
+    connection to the same file with a different read_only setting."""
+    con = duckdb.connect(str(DB_PATH))
+    try:
+        count = con.execute(
+            "select count(*) from staging.stg_olist__order_items i "
+            "where i.order_id in (select order_id from quality.quarantine_orders) "
+            "or (i.order_id, i.order_item_id) in ("
+            "    select order_id, order_item_id from quality.quarantine_order_items"
+            ")"
+        ).fetchone()[0]
+    except duckdb.CatalogException:
+        logger.info("quarantine tables do not exist yet, reporting 0 quarantined")
+        count = 0
+    finally:
+        con.close()
+    return count
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run the late-deliveries pipeline.")
     parser.add_argument(
@@ -229,6 +260,7 @@ def main(argv: list[str] | None = None) -> int:
     logger.info("pipeline run %s started", run_id)
 
     result = None
+    quarantined = 0
     status = "success"
     message = ""
     try:
@@ -246,6 +278,8 @@ def main(argv: list[str] | None = None) -> int:
         snapshot = run_dbt(logger, "snapshot")
         run = run_dbt(logger, "run")
         tests = run_dbt(logger, "test")
+        quarantined = count_quarantined(logger)
+        logger.info("quarantine: %d order items currently excluded from fact_order_item", quarantined)
         message = f"dbt seed: {seed}; run: {run}; snapshot: {snapshot}; test: {tests}"
     except PipelineError as error:
         status, message = "failed", str(error)
@@ -267,7 +301,7 @@ def main(argv: list[str] | None = None) -> int:
             watermark_after=result.watermark_after if result else None,
             rows_extracted=result.rows_extracted if result else 0,
             rows_loaded=result.rows_loaded if result else 0,
-            rows_quarantined=0,
+            rows_quarantined=quarantined,
             message=message,
         )
         con = duckdb.connect(str(DB_PATH))

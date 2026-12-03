@@ -27,6 +27,9 @@ models:
     gold:
       +materialized: table
       +schema: gold
+    quality:
+      +materialized: table
+      +schema: quality
 
 seeds:
   late_deliveries:
