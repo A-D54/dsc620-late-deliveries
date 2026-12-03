@@ -496,3 +496,67 @@ order history; `silver_fx_rates.is_carried_forward` is true for 1,784 of
 those, days Frankfurter has no quote for (weekends and Brazilian bank
 holidays affecting trading). `raw_operational.holidays` needed no equivalent
 change, since the original 2015-2024 pull already covers the order range.
+
+## D23. Real quarantine logic, and what rows_quarantined means in the run_log
+Date: 2026-12-03 | Status: Accepted
+Context: `CLAUDE.md` 3.8 calls for a third test severity beyond stop/warn:
+`quarantine`, moving failing rows to a quarantine table with a reason and
+continuing, plus a row-count reconciliation of extracted/loaded/quarantined
+in every run's log. Until now `rows_quarantined` in `pipeline.run_log` was
+always hardcoded 0; nothing was ever actually quarantined. D19 had already
+found 14 orders with a real `date_issue` in `silver_orders` (8
+`delivered_status_without_date`, 6 `delivery_date_on_undelivered_status`)
+but silver kept all of them, by design, and left "quarantine... is the tests
+task, which is still to come" as an open item.
+Decision: Two new gold-adjacent models, `models/quality/quarantine_orders.sql`
+and `quarantine_order_items.sql` (schema `quality`), each with a `reason`
+column. `quarantine_orders` catches the three `date_issue` values that are a
+genuine conflict, not just a gap (`delivered_before_purchase`,
+`estimated_before_purchase`, `delivery_date_on_undelivered_status`;
+currently 6 real rows, the other two 0, same as D19 found).
+`quarantine_order_items` catches a negative `price` or `freight_value`
+(currently 0 rows). `fact_order_item` now excludes any order/item listed in
+either table, dropping its row count from 112,650 to 112,643. A singular
+test confirms the exclusion actually holds (`assert_fact_order_item_excludes_
+quarantined_rows`). The 8 `delivered_status_without_date` orders are NOT
+quarantined, since `silver_orders.is_delivered` already evaluates false for
+them and they do no harm downstream; they get a `warn`-severity singular
+test instead (`warn_delivered_status_without_date`, which correctly fires on
+all 8 real rows without failing the build), the `warn` tier CLAUDE.md 3.8
+also calls for.
+`run_pipeline.py` now reports a real `rows_quarantined`: the count of order
+items currently excluded from `fact_order_item` (both tables combined, at
+item grain so it is comparable to `rows_extracted`/`rows_loaded`), queried
+after `dbt test`. This is deliberately a separate number from the
+`reconcile()` check that already runs right after extraction: that check
+stays about the raw layer only (`rows_extracted == rows_loaded`, quarantined
+always 0 there), which is correct and unchanged, since raw never filters
+anything by the medallion principle (`CLAUDE.md` §2: raw is "never edited,
+extracted exactly as received"). Quarantine is a downstream, silver-to-gold
+concern, so the two checks do not share one arithmetic identity, and
+`pipeline.run_log.rows_quarantined` now means the second one.
+Rationale: Quarantining at the raw layer would contradict the project's own
+medallion principle. Quarantining in `fact_order_item` directly (inline
+`where` with the raw conditions, no separate table) would satisfy the
+row-exclusion half but not "move the failing rows to a quarantine table with
+a reason", the part that makes them reviewable instead of just gone.
+Alternatives rejected: redefining `rows_loaded` to mean "rows that reached
+gold cleanly" so the existing `reconcile()` arithmetic would literally add
+up end to end; rejected because `rows_loaded` is Christ's established,
+tested meaning (the raw upsert count) and silently repurposing it would be
+confusing and risked breaking his pytest coverage for no real benefit, since
+nothing re-validates the stored run_log row against `reconciles()` anyway.
+Also rejected: quarantining `delivered_status_without_date` too, alongside
+the other three; rejected because nothing about those 8 rows is actually
+unsafe downstream today, so removing them from the fact would throw away
+real (if incomplete) data for no correctness reason, exactly the kind of
+silent loss the quarantine mechanism exists to avoid, not cause.
+Consequences: `fact_order_item` is 112,643 rows, not 112,650; any report
+text or screenshot written before this quoting the old count should be
+re-checked. `dbt build` is 122 checks now (121 pass, 1 warn), up from 110.
+Also fixed a real, unrelated bug surfaced while re-running the idempotency
+proof with quarantine's tables added: `silver_holidays`' `array_agg(distinct
+holiday_name)` had no `order by`, so two runs over identical input could
+serialize the same set of names in a different order and hash differently.
+Added `order by holiday_name` inside the aggregate; re-ran the proof,
+every table including the two new quarantine tables matches across two runs.

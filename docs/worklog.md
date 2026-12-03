@@ -534,3 +534,60 @@ still needs to actually be captured and added, a real screenshot of
 **Next:** open a PR for `track-b/apis-and-history` into `master`, same review
 flow as the last two. Once that is in, the two of us are down to tests/polish
 and report/slides, nothing structural left to build.
+
+## 2026-12-03, update by Adam: real quarantine logic, both diagrams
+
+Both merged. Added `KAGGLE_API_TOKEN` as a repo secret and triggered the
+Daily pipeline workflow by hand, confirming a clean cold start on GitHub
+(status=success, cutoff 2016-10-03, 28/28/0). Then picked up the two
+remaining build items: quarantine, and the two diagrams.
+
+**Quarantine (D23).** `quality.quarantine_orders` catches the three
+`date_issue` values from `silver_orders` that are a genuine conflict, not
+just a gap (`delivered_before_purchase`, `estimated_before_purchase`,
+`delivery_date_on_undelivered_status`; 6 real rows today, the other two 0,
+matching D19's profiling). `quality.quarantine_order_items` catches a
+negative price or freight_value (0 rows today). `fact_order_item` now
+excludes both, dropping from 112,650 to 112,643 rows, with a test
+(`assert_fact_order_item_excludes_quarantined_rows`) confirming none leak
+through. The 8 `delivered_status_without_date` orders stay in the fact
+(harmless, `is_delivered` already evaluates false for them) but get a real
+warn-severity test instead, which correctly fires on all 8 without failing
+the build. `run_pipeline.py` now reports the real count in
+`pipeline.run_log.rows_quarantined` instead of a hardcoded 0; see D23 for
+why that number is deliberately separate from the raw-extraction
+`reconcile()` check rather than folded into the same arithmetic.
+
+Hit one real bug along the way: `count_quarantined()`'s first version
+opened a read-only DuckDB connection right after dbt's own connection was
+still open in-process, which DuckDB refuses (different config, same file).
+Fixed by dropping `read_only=True`, same as every other write path in this
+file.
+
+Also hit and fixed a second, unrelated bug while re-running the idempotency
+proof with the quarantine tables added: `silver_holidays`' `array_agg(distinct
+holiday_name)` had no `order by`, so the same logical set of names could
+serialize differently between two runs over identical input and hash
+differently, failing the proof on content even though row counts matched.
+Added `order by holiday_name` inside the aggregate. Re-ran the full proof
+after: every table, Track A's and Track B's and the two new quarantine
+tables, identical across two runs. `dbt build`: 121 pass, 1 warn, 0 errors.
+
+**Diagrams.** This machine has no graphviz, matplotlib or kaleido, so wrote
+`scripts/generate_diagrams.py` using only Pillow (added to requirements.txt,
+diagrams-only, same pattern as `python-docx`) to render both
+`docs/architecture.png` (sources -> raw_operational -> raw -> staging ->
+silver -> quality / gold -> dashboard, with the GitHub Actions/pipeline
+schema box called out separately) and `docs/schema.png` (the star schema:
+fact_order_item in the middle, the four dimensions around it, the SCD2
+point-in-time join and the quarantine exclusion both called out as notes).
+Checked both images directly before finishing; the first draft had the
+schema diagram's subtitle text overlapping the top row of dimension boxes,
+fixed by moving the two rows down and shortening the subtitle to two lines.
+
+Left open: the dashboard screenshot (still needs a real one from Adam),
+instructor as a collaborator, tag `v1.0`, a few pytest tests for the
+dimension/API code, and the report/slides/rehearsal.
+
+**Next:** report and slides. Nothing structural left to build on either
+track.
