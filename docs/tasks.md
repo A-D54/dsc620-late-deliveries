@@ -73,10 +73,11 @@ exists in `CLAUDE.md` / `docs/DESIGN.md` / `docs/decisions.md`.
       see docs/worklog.md)
 
 ## Tests & polish (joint, near the end)
-- [ ] ≥8 dbt tests with severities + quarantine (we have 87 dbt tests
-      passing across both tracks now, including several relationships
-      tests, but none of them quarantine yet, they all stop the run.
-      Still open: real quarantine logic, `rows_quarantined` reports 0)
+- [x] ≥8 dbt tests with severities + quarantine (Adam, 2026-12-03: 122 dbt
+      checks now, 121 pass + 1 real warn. `quality.quarantine_orders`/
+      `quarantine_order_items` hold real quarantined rows with a reason,
+      `fact_order_item` excludes them, and `run_pipeline.py` reports the
+      real count instead of a hardcoded 0. See D23)
 - [x] ≥6 pytest unit tests total (17, all from Christ's track; still true
       that Adam's dimension/API code has no pytest coverage of its own,
       it is covered by the 87 dbt tests instead)
@@ -86,13 +87,14 @@ exists in `CLAUDE.md` / `docs/DESIGN.md` / `docs/decisions.md`.
       to cover every Track B table too, all identical across two runs
 - [x] Wire `run_pipeline.py` for real: extract → `dbt seed/run/snapshot/test`,
       writing a timestamped log and a rows extracted/loaded/quarantined
-      summary. Christ built the order path; Adam added the two API loaders
-      and the snapshot step (2026-11-29). Still missing: a real quarantine
-      count (it reports 0 for now)
-- [ ] `docs/architecture.png`: sources → raw → staging → warehouse →
-      dashboard diagram (needed for the report's Architecture section)
-- [ ] `docs/schema.png`: star schema diagram, fact + dimensions, grain
-      labeled (needed for the report's Data model section)
+      summary. Christ built the order path; Adam added the two API loaders,
+      the snapshot step (2026-11-29), and the real quarantine count (2026-12-03,
+      see D23, it reports 7 order items as of the current data)
+- [x] `docs/architecture.png`: sources → raw → staging → warehouse →
+      dashboard diagram (Adam, 2026-12-03; `scripts/generate_diagrams.py`,
+      since this machine has no graphviz/matplotlib/kaleido toolchain)
+- [x] `docs/schema.png`: star schema diagram, fact + dimensions, grain
+      labeled (Adam, 2026-12-03, same script)
 - [ ] Finalize README: verify the run instructions actually work from a
       clean clone. README now points at `docs/screenshots/dashboard.png`;
       still need to actually capture and add that file

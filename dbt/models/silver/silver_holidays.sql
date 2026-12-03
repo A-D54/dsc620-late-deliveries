@@ -5,6 +5,6 @@
 
 select
     holiday_date,
-    array_agg(distinct holiday_name) as holiday_names
+    array_agg(distinct holiday_name order by holiday_name) as holiday_names
 from {{ ref('stg_holidays') }}
 group by holiday_date
