@@ -101,9 +101,9 @@ exists in `CLAUDE.md` / `docs/DESIGN.md` / `docs/decisions.md`.
       describes since no real Kaggle token exists on this machine either;
       `run_pipeline.py`, `pytest`, and the dashboard build all worked with
       no fixes needed, even against newer unpinned dbt-core/duckdb/pandas
-      versions than this machine has installed). README now points at
-      `docs/screenshots/dashboard.png`; still need to actually capture and
-      add that file
+      versions than this machine has installed). Dashboard screenshots
+      added (Adam, 2026-12-03): all three charts, real runs, in
+      `docs/screenshots/dashboard_1.png`/`_2.png`/`_3.png`
 - [ ] Add the instructor as a collaborator on the private GitHub repo (get
       his username off Blackboard); required since the repo is private
 - [x] Add `KAGGLE_API_TOKEN` as a repository secret and trigger the
