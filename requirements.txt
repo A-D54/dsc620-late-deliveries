@@ -9,4 +9,4 @@ python-dotenv
 pytest
 kaggle
 python-docx  # scripts/build_proposal_docx.py only, not used by the pipeline itself
-pillow  # scripts/generate_diagrams.py only, not used by the pipeline itself
+matplotlib  # scripts/generate_diagrams.py only, not used by the pipeline itself
