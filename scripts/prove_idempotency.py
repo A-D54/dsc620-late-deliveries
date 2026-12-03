@@ -35,6 +35,8 @@ TABLES = [
     "gold.dim_customer",
     "gold.int_seller_on_time_tier",
     "gold.dim_seller",
+    "quality.quarantine_orders",
+    "quality.quarantine_order_items",
     "gold.fact_order_item",
 ]
 
