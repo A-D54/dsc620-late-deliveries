@@ -65,7 +65,17 @@ and extract the CSVs into `data/raw/olist/` yourself first.
 
 ## Screenshot
 
-![Dashboard](docs/screenshots/dashboard.png)
+Late rate by purchase month:
+
+![Late rate by purchase month](docs/screenshots/dashboard_1.png)
+
+Late rate by product category, sortable by rate or by volume:
+
+![Late rate by product category](docs/screenshots/dashboard_2.png)
+
+Late rate by region, holiday vs. non-holiday purchase dates:
+
+![Late rate by region, holiday vs non-holiday](docs/screenshots/dashboard_3.png)
 
 ## Repository layout
 
