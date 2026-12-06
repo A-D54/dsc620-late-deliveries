@@ -591,3 +591,16 @@ dimension/API code, and the report/slides/rehearsal.
 
 **Next:** report and slides. Nothing structural left to build on either
 track.
+
+## 2026-12-06, update by Adam: Kaggle license verified
+
+Checked the actual Olist dataset page: CC BY-NC-SA 4.0
+(attribution-noncommercial-sharealike). A student project is non-commercial
+use, so this is fine; nothing to change about how the data is used. Replaced
+`CLAUDE.md`'s source table placeholder ("Kaggle dataset license") with the
+real name.
+
+Still open: instructor as a collaborator (blocked on getting his GitHub
+username), the `v1.0` tag (holding until the report/slides are also done,
+per our own earlier call not to tag a non-final state), and the
+report/slides/rehearsal themselves.

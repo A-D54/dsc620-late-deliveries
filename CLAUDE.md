@@ -40,7 +40,7 @@ late deliveries, and do public holidays make it worse?
 
 | # | Source | Type | Access | Changes over time | Terms |
 |---|---|---|---|---|---|
-| 1 | **Olist Brazilian e-commerce** (9 related tables) | relational database | Download CSVs from Kaggle (free account), load into **DuckDB** (schema `raw_operational`) as the store's *operational database*, then extract from it with **SQL, incrementally by order date** | Static dump, but we **simulate** arrival by order date (see incremental pattern) | Kaggle dataset license |
+| 1 | **Olist Brazilian e-commerce** (9 related tables) | relational database | Download CSVs from Kaggle (free account), load into **DuckDB** (schema `raw_operational`) as the store's *operational database*, then extract from it with **SQL, incrementally by order date** | Static dump, but we **simulate** arrival by order date (see incremental pattern) | CC BY-NC-SA 4.0 (non-commercial use, attribution, share-alike); a student project is covered |
 | 2 | **Nager.Date public holidays** (Brazil) | API | `https://date.nager.at/Api` (no key) | Yearly holiday calendars | Free API |
 | 3 | **Frankfurter FX** (ECB rates, BRL→USD) | API | `https://frankfurter.dev/` (no key) | Daily rates | Free API |
 

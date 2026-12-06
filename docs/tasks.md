@@ -125,7 +125,10 @@ exists in `CLAUDE.md` / `docs/DESIGN.md` / `docs/decisions.md`.
 - [ ] Slides (joint)
 
 ## Still open (carried over)
-- [ ] Verify the Olist/Kaggle dataset license line
+- [x] Verify the Olist/Kaggle dataset license line (Adam, 2026-12-06:
+      CC BY-NC-SA 4.0, attribution-noncommercial-sharealike; a student
+      project is covered. `CLAUDE.md`'s source table updated with the real
+      license name instead of the generic placeholder)
 - [x] Decide `is_late` handling for undelivered orders (NULL vs. excluded).
       Decided and built per D9: `fact_order_item.is_late` is a plain
       `delivered_date > estimated_date` comparison, and `delivered_date` is
