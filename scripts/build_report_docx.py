@@ -1,9 +1,8 @@
 """Build docs/report.docx: the final project report.
 
-Draft, meant to be opened in Word and edited by both of us before
-submission, especially the Extraction and Running & reliability sections
-and the Contributions & AI disclosure section (see the note at the end of
-that section in the generated document).
+The text lives here so the report can be rebuilt after the pipeline or the
+warehouse numbers change. The generated .docx can also be edited directly
+in Word, but a rebuild overwrites those edits.
 
 One-off authoring script, not part of the pipeline itself. Makes no network
 calls; all figures are taken from docs/decisions.md, docs/worklog.md and
@@ -11,6 +10,7 @@ the warehouse as it stood when this was last run.
 
 Run with: python scripts/build_report_docx.py
 """
+
 from pathlib import Path
 
 from docx import Document
@@ -72,7 +72,9 @@ def build_cover_page(doc: Document) -> None:
     for _ in range(2):
         doc.add_paragraph()
 
-    add_centered(doc, "Course: DSC 620 - Data Engineering Course Project", 12, bold=True)
+    add_centered(
+        doc, "Course: DSC 620 - Data Engineering Course Project", 12, bold=True
+    )
     doc.add_paragraph()
     add_centered(doc, f"Instructor: {INSTRUCTOR}", 12, bold=True)
     doc.add_paragraph()
@@ -107,7 +109,10 @@ def caption(doc, text):
 
 def figure(doc, path: Path, text: str, width=6.3):
     if not path.exists():
-        note(doc, f"[Image not found: {path.name}. Re-run the generator script before submitting.]")
+        note(
+            doc,
+            f"[Image not found: {path.name}. Re-run the generator script before submitting.]",
+        )
         return
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -165,13 +170,11 @@ def section_question(doc):
     doc.add_paragraph(
         "This project answers one question about Olist, a Brazilian online "
         f'marketplace that connects small sellers to shoppers: "{QUESTION}" '
-        "The question matters because late delivery is the single most "
-        "common reason a customer gives a marketplace a bad review, and it "
-        "is also the one failure that a marketplace can actually do "
-        "something about: it can coach or drop underperforming sellers, "
-        "plan extra carrier capacity around known holiday periods, and set "
-        "customer expectations differently for categories or regions that "
-        "run late more often."
+        "The question matters because late delivery is a failure that a "
+        "marketplace can act on: it can coach or drop underperforming "
+        "sellers, plan extra carrier capacity around known holiday periods, "
+        "and set customer expectations differently for categories or "
+        "regions that run late more often."
     )
     doc.add_paragraph(
         "The intended user is an operations or logistics lead at the "
@@ -222,8 +225,7 @@ def section_sources(doc):
             (
                 "Nager.Date public holidays",
                 "API (no key)",
-                "One request per year, Brazil's public holidays for that "
-                "year",
+                "One request per year, Brazil's public holidays for that year",
                 "10 years pulled (2015-2024), 140 distinct holiday dates "
                 "after collapsing same-day regional holidays",
                 "Free public API",
@@ -232,10 +234,11 @@ def section_sources(doc):
                 "Frankfurter exchange rates",
                 "API (no key)",
                 "One request for a date range, BRL to USD",
-                "2,431 calendar days covered (2016-09-01 to 2018-11-12, "
-                "the full order history), 647 of those are real quoted "
-                "rates and the rest are carried forward over weekends "
-                "and bank holidays",
+                "647 quoted daily rates: 563 cover 2016-09-01 to 2018-11-12 "
+                "(the order history) and 84 are left over from the "
+                "proposal's 2023 test pull. Silver expands them to 2,431 "
+                "calendar days by carrying the last rate forward over "
+                "weekends, bank holidays and the gap before 2023",
                 "Free, ECB-sourced, open data",
             ),
         ],
@@ -256,8 +259,10 @@ def section_sources(doc):
         "Nager.Date feeds dim_date.is_brazil_holiday, which answers the "
         "holiday half of the question directly; Frankfurter feeds the "
         "price_usd and freight_usd measures, an as-of join on the purchase "
-        "date rather than a single flat rate, since the real BRL/USD rate "
-        "moved by more than 20 percent over the two years of orders."
+        "date rather than a single flat rate, since the BRL/USD rate moved "
+        "by more than 25 percent between its low and its high over the "
+        "two years of orders. Only the rates inside the order history are "
+        "ever used by the fact table (decision D22)."
     )
 
 
@@ -318,23 +323,27 @@ def section_data_model(doc):
         "(decision D3). Payments are per order and would fan out at item "
         "grain, so they are deliberately not joined into this table."
     )
-    figure(doc, SCHEMA_PNG, "Figure 2. The star schema: fact_order_item and its four dimensions.")
+    figure(
+        doc,
+        SCHEMA_PNG,
+        "Figure 2. The star schema: fact_order_item and its four dimensions.",
+    )
     doc.add_paragraph(
         "Every dimension carries an explicit unknown-member row (natural "
         "key '-1', or 19000101 for dim_date) rather than leaving a "
         "foreign key NULL when a match is missing, so that a not-null or "
         "relationships test failing is always a real bug, never background "
-        "noise (decision D6/3.6 in the project's own build reference). The "
+        "noise (pattern 3.6 in the project's build reference, CLAUDE.md). The "
         "fact's three date keys, product key, customer key and seller key "
         "all resolve to a real dimension row, confirmed directly against "
         "the warehouse, never to NULL."
     )
     h2(doc, "dim_date")
     doc.add_paragraph(
-        "801 rows, one per calendar date spanning the order history, plus "
-        "the unknown member. Carries is_weekend and is_brazil_holiday (31 "
-        "of the 801 dates are flagged, sourced from Nager.Date), and the "
-        "usual year/quarter/month breakdown."
+        "801 rows: one per calendar date from 2016-09-04 to 2018-11-12 "
+        "(800 dates) plus the unknown member. Carries is_weekend and "
+        "is_brazil_holiday (31 of the 800 dates are flagged, sourced from "
+        "Nager.Date), and the usual year/quarter/month breakdown."
     )
     h2(doc, "dim_product")
     doc.add_paragraph(
@@ -390,51 +399,42 @@ def section_data_model(doc):
 # ---------------------------------------------------------------------------
 def section_extraction(doc):
     h1(doc, 5, "Extraction")
-    note(
-        doc,
-        "Draft note: this section covers the incremental extraction Christ "
-        "built. Please review and adjust the voice/detail to match how you "
-        "would explain your own work.",
+    doc.add_paragraph(
+        "Olist's dataset is a static historical dump, so a daily scheduled "
+        "run against it would load nothing new after the first day. To make "
+        "the incremental extraction and the Scheduling extension meaningful, "
+        "the pipeline simulates a daily feed: each run moves a cutoff date "
+        "forward and only lets the orders up to that date into the rest of "
+        "the pipeline, as if they had just arrived (decision D6)."
     )
     doc.add_paragraph(
-        "Olist's dataset is a static historical dump, not a live feed, so a "
-        "daily scheduled pipeline run against it as-is would ingest nothing "
-        "new after the first run. To make the required incremental "
-        "extraction and the Scheduling extension both genuine rather than "
-        "hollow, the pipeline simulates a daily feed: each run advances a "
-        "cutoff date and only makes the orders up to that date visible to "
-        "the rest of the pipeline, as if they had just arrived (decision "
-        "D6)."
+        "raw_operational holds the full dump exactly as downloaded and is "
+        "never modified. A separate extraction step, "
+        "src/extract/olist_incremental.py, reads from it with SQL and writes "
+        "into a second schema, raw, for the two tables that grow over time: "
+        "raw.orders and raw.order_items. Each run takes the orders whose "
+        "purchase timestamp falls between the saved watermark minus a 7-day "
+        "overlap window and the end of the cutoff date. The cutoff moves "
+        "forward 30 days per run by default and stops at the last real "
+        "order date. The watermark is the latest purchase timestamp loaded "
+        "so far. The load is an upsert on order_id in a single transaction: "
+        "the rows already in raw for the pulled orders are deleted and "
+        "reinserted together with their items. Re-pulling the overlap "
+        "window on a later run therefore replaces identical rows and never "
+        "duplicates them (decision D20)."
     )
     doc.add_paragraph(
-        "raw_operational stays untouched, the full dump, exactly as "
-        "downloaded. A separate extraction step, "
-        "src/extract/olist_incremental.py, pulls from it with SQL into a "
-        "new raw schema, and only for the two tables that actually grow "
-        "over time: raw.orders and raw.order_items. Each run takes orders "
-        "with a purchase timestamp between the saved watermark minus a "
-        "7-day overlap window and the end of the current cutoff date; the "
-        "cutoff itself moves forward 30 days each run by default, capped "
-        "at the last real order date. The watermark is the latest purchase "
-        "timestamp loaded so far. The load itself is an upsert on order_id "
-        "inside one transaction: the rows already present for the pulled "
-        "orders are deleted and reinserted together with their items, so "
-        "re-pulling the overlap window on a later run replaces identical "
-        "rows rather than duplicating them (decision D20)."
-    )
-    doc.add_paragraph(
-        "All extraction state, the watermark, the current cutoff, and a "
-        "row-count reconciliation check (rows extracted must equal rows "
-        "loaded, since raw never rejects anything by the project's own "
-        "medallion principle) lives inside the same DuckDB file, in a "
-        "pipeline schema, so it travels with the data, including into the "
-        "scheduled GitHub Actions run (section 7). Every extraction also "
-        "writes one manifest entry (source, query, timestamp, record "
-        "count) to data/raw/manifest.json, and the two APIs are pulled "
-        "once and loaded the same way the Olist CSVs are, via a "
-        "load_into_duckdb() step added to each extractor, since both cover "
-        "a fixed historical range rather than growing over time (decision "
-        "D18)."
+        "The extraction state lives in the same DuckDB file, in a pipeline "
+        "schema: the watermark, the current cutoff, and a check that rows "
+        "extracted equal rows loaded (raw never rejects rows, following the "
+        "medallion principle). Keeping the state in the warehouse file means "
+        "it travels with the data, including into the scheduled GitHub "
+        "Actions run (section 7). Each extraction also appends one entry to "
+        "data/raw/manifest.json with the source, query, timestamp and record "
+        "count. The two APIs are pulled once and loaded into DuckDB the same "
+        "way as the Olist CSVs, through a load_into_duckdb() step in each "
+        "extractor, because both cover a fixed historical range and do not "
+        "grow over time (decision D18)."
     )
 
 
@@ -457,7 +457,7 @@ def section_transformation(doc):
         "Every run executes dbt seed, dbt run, dbt snapshot (the History "
         "extension), a second dbt run so the models that depend on the "
         "snapshot's output pick it up, and finally dbt test. As of the "
-        "last full run, the project has 122 automated checks: 121 pass and "
+        "last full run, the project has 97 automated dbt tests: 96 pass and "
         "one real warning fires on every run (8 orders whose status says "
         "delivered but carry no delivery date, discussed below), with zero "
         "errors."
@@ -518,45 +518,36 @@ def section_transformation(doc):
 # ---------------------------------------------------------------------------
 def section_running(doc):
     h1(doc, 7, "Running and Reliability")
-    note(
-        doc,
-        "Draft note: this section covers the scheduling/run_pipeline work "
-        "Christ built. Please review and adjust the voice/detail to match "
-        "how you would explain your own work.",
-    )
     doc.add_paragraph(
-        "The whole pipeline runs from one command, python run_pipeline.py: "
-        "make sure the operational database and both APIs are loaded, "
-        "extract the next window of orders, reconcile rows extracted "
-        "against rows loaded, run dbt (seed, run, snapshot, run, test), "
-        "count anything quarantined, and write one row to pipeline.run_log "
-        "either way, including when the run fails. A failed run still "
-        "produces a logged, inspectable row rather than silently vanishing."
+        "The whole pipeline runs with one command, python run_pipeline.py. "
+        "It makes sure the operational database and both APIs are loaded, "
+        "extracts the next window of orders, checks that rows extracted "
+        "equal rows loaded, runs dbt (seed, run, snapshot, run, test), "
+        "counts the quarantined rows, and writes one row to "
+        "pipeline.run_log. The row is written even when the run fails, so "
+        "a failed run leaves a record that can be inspected."
     )
     doc.add_paragraph(
         "A GitHub Actions workflow (.github/workflows/pipeline.yml) runs "
-        "this daily at 05:17 UTC, with permissions restricted to "
-        "contents: read and a concurrency guard so two runs never overlap. "
-        "Since each run needs the previous run's watermark to know where "
-        "to pick up, the workflow restores data/warehouse.duckdb from a "
-        "cache keyed on the run id before running, and saves it again "
-        "after. This was not just configured and left untested: the "
-        "workflow was triggered by hand from the Actions tab once the "
-        "repository secret it needs (KAGGLE_API_TOKEN) was added, and the "
-        "resulting run_log row was confirmed directly: status success, "
-        "cutoff advanced to 2016-10-03, 28 rows extracted, 28 loaded, 0 "
-        "quarantined, a genuine cold start with no cached warehouse yet, "
-        "not a local-only claim."
+        "the pipeline daily at 05:17 UTC, with read-only repository "
+        "permissions and a concurrency guard so two runs never overlap. It "
+        "starts by running the pytest suite. Each run needs the previous "
+        "run's watermark to know where to continue, so the workflow "
+        "restores data/warehouse.duckdb from a cache before the run and "
+        "saves it afterwards. After adding the KAGGLE_API_TOKEN repository "
+        "secret, we triggered the workflow by hand from the Actions tab and "
+        "checked the resulting run_log row: status success, cutoff advanced "
+        "to 2016-10-03, 28 rows extracted, 28 loaded, 0 quarantined. That "
+        "was a cold start with no cached warehouse."
     )
     doc.add_paragraph(
-        "Idempotency, a hard project rule, is proven directly rather than "
-        "argued for: scripts/prove_idempotency.py runs the pipeline twice "
-        "in a row (once to catch the data up fully, once more at the same "
-        "cutoff) and compares a row count and a content hash for every "
-        "table across both runs. The most recent run of this proof shows "
-        "every table in the project, raw, staging, silver, gold, and the "
-        "two quarantine tables, identical across both runs (see "
-        "docs/proof/idempotency_run.txt)."
+        "Idempotency is proven by a script rather than assumed. "
+        "scripts/prove_idempotency.py runs the pipeline twice in a row (the "
+        "first run catches the data up fully, the second runs at the same "
+        "cutoff) and compares the row count and a content hash of every "
+        "table across both runs. In the latest run every table, from raw to "
+        "gold and including the two quarantine tables, was identical "
+        "(docs/proof/idempotency_run.txt)."
     )
 
 
@@ -572,7 +563,11 @@ def section_results(doc):
         "matching the three parts of the original question."
     )
     h2(doc, "By month")
-    figure(doc, SCREENSHOTS_DIR / "dashboard_1.png", "Figure 3. Late rate by purchase month.")
+    figure(
+        doc,
+        SCREENSHOTS_DIR / "dashboard_1.png",
+        "Figure 3. Late rate by purchase month.",
+    )
     doc.add_paragraph(
         "Lateness is not flat over time: it climbs sharply in late 2017 "
         "and again in early 2018, reaching an 18 percent late rate in "
@@ -584,7 +579,11 @@ def section_results(doc):
         "it instead (decision D19)."
     )
     h2(doc, "By product category")
-    figure(doc, SCREENSHOTS_DIR / "dashboard_2.png", "Figure 4. Late rate by product category.")
+    figure(
+        doc,
+        SCREENSHOTS_DIR / "dashboard_2.png",
+        "Figure 4. Late rate by product category.",
+    )
     doc.add_paragraph(
         "Among categories with at least 30 delivered items, "
         "furniture_mattress_and_upholstery (13.5 percent), home_comfort_2 "
@@ -596,33 +595,43 @@ def section_results(doc):
         "that matter most by sheer order count."
     )
     h2(doc, "By region, and the holiday question")
-    figure(doc, SCREENSHOTS_DIR / "dashboard_3.png", "Figure 5. Late rate by region, holiday vs. non-holiday.")
+    figure(
+        doc,
+        SCREENSHOTS_DIR / "dashboard_3.png",
+        "Figure 5. Late rate by region, holiday vs. non-holiday.",
+    )
     doc.add_paragraph(
         "This is the chart that answers the second half of the question "
         "directly, and the honest answer is: not really, at least not in "
         "the direction expected. Grouped by seller region, holiday "
         "purchase dates show a late rate at or slightly below the "
-        "non-holiday rate in every region with enough volume to judge "
-        "(Southeast 6.3 versus 6.9 percent, South tied at 4.9 percent, "
-        "Northeast 7.1 versus 7.9 percent, Central-West 2.1 versus 4.8 "
-        "percent). The chart can be toggled to group by customer region "
-        "instead of seller region, which tells a similar story. This does "
-        "not rule out a holiday effect entirely: the reasonable "
-        "interpretation is that sellers and carriers already plan around "
-        "well-known public holidays, so the slowdown that intuition "
-        "expects may already be absorbed into normal operations rather "
-        "than showing up as an extra penalty on top."
+        "non-holiday rate in the two regions with real volume on holiday "
+        "dates: Southeast (6.3 versus 6.9 percent, 2,575 holiday items) "
+        "and South (4.9 versus 4.9 percent, 409 holiday items). The "
+        "Northeast (7.1 versus 7.9 percent, 42 holiday items) and "
+        "Central-West (2.1 versus 4.8 percent, 47 holiday items) gaps "
+        "point the same way but rest on too few items to read anything "
+        "into, and no significance test was run on any of them. The chart "
+        "can be toggled to group by customer region instead of seller "
+        "region. The data gives no evidence that holidays make late "
+        "deliveries worse; it does not prove they have no effect. One "
+        "possible explanation, which we did not test, is that sellers and "
+        "carriers already plan around well-known public holidays, so the "
+        "slowdown that intuition expects is absorbed into normal "
+        "operations rather than showing up as an extra penalty on top."
     )
     h2(doc, "The seller tier picture")
     doc.add_paragraph(
         "Of the 3,095 real sellers, 2,392 currently carry a Good on-time "
         "tier, 401 Average, 177 Poor, and 125 have not yet delivered enough "
-        "orders to be rated. Because dim_seller tracks this as a Type-2 "
-        "dimension (section 4), the data supports a further question the "
-        "static dump alone could not answer on its own: whether a seller's "
-        "orders tend to run later once that seller has already drifted "
-        "into a Poor tier, not just whether a Poor seller exists today. "
-        "That comparison is a natural next addition to the dashboard "
+        "orders to be rated. dim_seller is built as a Type-2 dimension "
+        "(section 4) and the point-in-time join from the fact table works, "
+        "but in the warehouse behind these numbers every seller has exactly "
+        "one version. It was caught up to the last order date in a single "
+        "run, so no tier change was ever recorded. Tier changes only appear "
+        "when the scheduled runs accumulate day by day. The question of "
+        "whether orders run later once a seller has already drifted into a "
+        "Poor tier is therefore not answered here; it is the main next step "
         "(section 9)."
     )
 
@@ -637,55 +646,71 @@ def section_limitations(doc):
         "Olist's dataset is a closed 2016-2018 snapshot. The daily cutoff "
         "that simulates a live feed is a deliberate simplification (D6, "
         "D20): an order bought before the cutoff but delivered after it "
-        "already shows its real delivery date in the data, which a truly "
-        "live feed would not know yet.",
+        "already shows its real delivery date in the data, which a live "
+        "feed would not know yet.",
         "Simulated, not live, data",
     )
     bullet(
         doc,
-        "122 repeat customers have genuinely conflicting state or city "
-        "across their own orders; the project resolves this with a fixed, "
-        "documented tie-break (lowest customer_id) rather than a "
-        "recency-based rule, since recency would require a dimension "
-        "model to depend on fact-grain data (D15). A production system "
-        "with a real customer-profile table would not need this "
-        "trade-off.",
-        "An address tie-break, not a guess at the truth",
+        "The History extension is built and tested, but in the warehouse "
+        "used for this report every seller has a single version, because "
+        "the data was caught up in one run. The tier changes that make the "
+        "Type-2 history informative only appear as scheduled runs "
+        "accumulate, so we cannot yet say whether late deliveries are "
+        "concentrated among sellers who were already rated Poor at the "
+        "time.",
+        "No tier changes recorded yet",
     )
     bullet(
         doc,
-        "A handful of real data gaps are named rather than hidden: 623 "
-        "products with no usable English category (D16), 125 sellers with "
-        "no tier yet, 8 orders with a warn-level date inconsistency. None "
-        "of these are defects in the pipeline; they are the dataset being "
-        "imperfect, honestly surfaced instead of smoothed over.",
-        "Known, named data gaps",
+        "The question asks which sellers cause late deliveries. The "
+        "dashboard answers it by seller region and, in this report, by "
+        "tier; it does not rank individual sellers.",
+        "No per-seller ranking",
+    )
+    bullet(
+        doc,
+        "122 repeat customers have conflicting state or city across their "
+        "own orders. The project resolves this with a fixed tie-break "
+        "(lowest customer_id) rather than a recency-based rule, since "
+        "recency would make a dimension model depend on fact-grain data "
+        "(D15). A system with a real customer-profile table would not need "
+        "this trade-off.",
+        "An address tie-break",
+    )
+    bullet(
+        doc,
+        "623 products have no usable English category (D16), 125 sellers "
+        "have no tier yet, and 8 orders trigger a warn-level date "
+        "inconsistency. These come from the dataset, not from defects in "
+        "the pipeline, and each one is named in the data and the tests.",
+        "Known data gaps",
     )
     bullet(
         doc,
         "Quarantine currently catches 6 orders and 0 order items, because "
-        "the Olist dump is, on the whole, clean data. The mechanism and "
-        "its tests are real and exercised (D23), but a noisier production "
-        "feed would be a better test of the quarantine path's resilience "
-        "than this dataset can offer.",
-        "Quarantine is lightly exercised by this dataset",
+        "the Olist dump is fairly clean. The mechanism and its tests are "
+        "exercised (D23), but a noisier feed would test the quarantine "
+        "path harder than this dataset can.",
+        "Quarantine is lightly exercised",
     )
     bullet(
         doc,
-        "A dbt snapshot's check strategy timestamps a brand new version "
-        "with wall-clock time, not a date meaningful to 2016-2018 orders. "
-        "The project backdates each seller's first known tier to "
-        "1900-01-01 so real historical orders still fall inside it (D21), "
-        "a one-line, clearly documented fix rather than a flaw to hide.",
-        "A backdating fix in the History extension",
+        "A dbt snapshot's check strategy timestamps a new version with "
+        "wall-clock time, not a date from the 2016-2018 orders. The "
+        "project backdates each seller's first known tier to 1900-01-01 so "
+        "historical orders still fall inside it (D21). The 2023 rows left "
+        "in the FX table from the proposal's test pull are never used by "
+        "the fact table (D22).",
+        "Two documented workarounds",
     )
     bullet(
         doc,
-        "Natural extensions: a seller-tier-over-time chart (late rate "
-        "split by the tier a seller was in at the time of the order, not "
-        "just today); a date-range filter on the dashboard; alerting off "
-        "pipeline.run_log when a scheduled run fails; and widening the "
-        "Frankfurter pull if the project's date range ever grows.",
+        "A seller-tier-over-time chart (late rate by the tier a seller was "
+        "in at the time of the order); a per-seller ranking; a date-range "
+        "filter on the dashboard; alerting from pipeline.run_log when a "
+        "scheduled run fails; and a significance test on the holiday "
+        "comparison.",
         "Next steps",
     )
 
@@ -697,9 +722,9 @@ def section_contributions(doc):
     h1(doc, 10, "Contributions and AI Disclosure")
     h2(doc, "Contributions")
     doc.add_paragraph(
-        "The two of us split the remaining engineering work into two "
-        "tracks after the shared Milestone 0 extraction work, converging "
-        "once to wire the fact table's remaining keys together."
+        "After the shared Milestone 0 extraction work, we split the "
+        "engineering into two tracks. Once both tracks were merged, Adam "
+        "wired the fact table's remaining keys together."
     )
     bullet(
         doc,
@@ -725,16 +750,52 @@ def section_contributions(doc):
         "built."
     )
     h2(doc, "AI disclosure")
-    note(
+    doc.add_paragraph(
+        "We used an AI coding assistant, Claude Code (Anthropic), "
+        "throughout this project. We planned the work together first: the "
+        "design in CLAUDE.md and docs/DESIGN.md, the decision log, and the "
+        "split into two tracks. Each of us then directed the assistant to "
+        "implement our own track against that plan. We did not accept its "
+        "output as it came. We refined it step by step, ran it, checked it "
+        "against the data and the plan, and pushed back where it fell "
+        "short. Every design decision is logged in docs/decisions.md with "
+        "the alternatives we rejected."
+    )
+    doc.add_paragraph("Two examples of that back-and-forth:")
+    bullet(
         doc,
-        "[Placeholder, write this together before submitting: state "
-        "plainly and specifically whether and how an AI coding assistant "
-        "was used anywhere in this project (e.g. CLAUDE.md's own "
-        "engineering-reference style, code scaffolding, debugging help, "
-        "drafting this report), since the rubric asks for this disclosure "
-        "directly, and it should come from the two of you rather than be "
-        "written for you. Keep it accurate and specific rather than a "
-        "generic line either way.]",
+        "The plan called for a simulated daily feed with a moving cutoff "
+        "and a watermark. The first way of building it left the dbt models "
+        "reading the full operational database, so the watermark limited "
+        "nothing: every model could still see every order. We reworked it "
+        "so that a separate extraction step pulls from raw_operational "
+        "with SQL into a new raw schema, with the watermark, cutoff and "
+        "overlap window stored in the warehouse. We rejected an "
+        "append-only raw layer, a JSON state file and a cutoff inside dbt "
+        "(D20).",
+        "Incremental feed (Christ)",
+    )
+    bullet(
+        doc,
+        "The dbt snapshot for the seller dimension stamped each new "
+        "version with the wall-clock time of the run, not a 2016-2018 "
+        "order date, so nearly every order would have fallen back to the "
+        "unknown seller. We considered a timestamp strategy built from "
+        "order dates and rejected it, because its value does not increase "
+        "between runs in the way dbt needs. We backdated each seller's "
+        "first version to 1900-01-01 instead and documented it (D21).",
+        "Seller history (Adam)",
+    )
+    doc.add_paragraph(
+        "On the last day we also had the assistant cross-check this report "
+        "against the warehouse. It found a wrong test count (97 dbt tests, "
+        "not 122), an overstated holiday finding, and a few inaccurate "
+        "figures in the sources and data model sections, and we corrected "
+        "them. The report itself was drafted and edited with the "
+        "assistant's help and reviewed by both of us. The question, the "
+        "choice of sources, the design decisions and the interpretation of "
+        "the results are ours, and so is responsibility for the code and "
+        "the content of this report."
     )
 
 

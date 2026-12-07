@@ -604,3 +604,59 @@ Still open: instructor as a collaborator (blocked on getting his GitHub
 username), the `v1.0` tag (holding until the report/slides are also done,
 per our own earlier call not to tag a non-final state), and the
 report/slides/rehearsal themselves.
+
+## 2026-12-07, update by Christ: caught up with Adam's work, checked the report
+
+Fast-forwarded `track-a/core-orders` onto `origin/docs/draft-final-report`, which
+already contains all of master (PRs #3 to #7) plus Adam's license check and the
+draft report. No conflicts. Ran `pytest` (17 pass) and `python run_pipeline.py`
+(96 dbt tests pass, 1 expected warn, 7 order items quarantined, run_log success).
+
+Checked sections 5 and 7 of the report, which Adam drafted for my track, against
+the code and the warehouse: extraction, cutoff, overlap, watermark, workflow and
+idempotency claims all match. The Results numbers (110,189 delivered items, 6.59
+percent late, 2018-03 at 18.0 percent, the category and region figures) also
+match the warehouse exactly.
+
+Two corrections made in `scripts/build_report_docx.py` (report regenerated) and
+`docs/tasks.md`:
+- "122 automated checks, 121 pass" was the whole `dbt build` node count (seed,
+  snapshot, models and tests). There are 97 dbt tests: 96 pass, 1 warn.
+  `decisions.md` and earlier worklog entries keep the old wording as history.
+- The holiday finding cited Central-West (47 holiday items) and Northeast (42) as
+  if they were reliable. Now only Southeast and South are read as real, the other
+  two are called too small, and the text says no significance test was run.
+
+Still open: review the voice of sections 5 and 7, the AI disclosure (placeholder,
+to be written by both of us), the joint sections, the slides, rehearsal, the
+instructor as collaborator, merging the report branch and tagging `v1.0`.
+
+**Next:** slides, then the PR for the report branch.
+
+## 2026-12-07 (later), update by Christ: report finished except slides
+
+Report work, all in `scripts/build_report_docx.py` (report regenerated):
+- Sections 5 and 7: wording smoothed, the draft notes removed, facts rechecked.
+- Review of the joint sections against the warehouse found and fixed: the FX
+  rates table spans 2016-09-01 to 2023-04-28 (2,431 days, 647 quoted, 1,784
+  carried forward) because the proposal's 2023 test pull is still loaded, so the
+  report no longer says it covers only the order history; `dim_date` is 800
+  dates plus the unknown member, not 801 dates; the "D6/3.6" reference now
+  points at CLAUDE.md 3.6; an unsupported claim about review scores was
+  dropped from section 1.
+- Found that every seller has exactly one `dim_seller` version in the current
+  warehouse, since it was caught up in one run, so no tier change has been
+  recorded. Section 8 no longer claims the history answers the "already Poor at
+  the time" question, and section 9 says so plainly. Also added that no chart
+  ranks individual sellers.
+- AI disclosure written from what both of us described (plan together, two
+  tracks, directing and refining the assistant), with two examples taken from the
+  decision log: D20 (incremental feed, Christ) and D21 (seller history, Adam).
+  Adam should read it and change anything that does not match his experience.
+
+Note: D22 in `decisions.md` says 647 "calendar days" in `silver_fx_rates`. It is
+647 quoted rates, expanded to 2,431 days. Left as written since it is a dated
+record.
+
+Open: slides and rehearsal (planned for the end, together), and the `v1.0` tag
+(held until the slides are done).

@@ -73,8 +73,9 @@ exists in `CLAUDE.md` / `docs/DESIGN.md` / `docs/decisions.md`.
       see docs/worklog.md)
 
 ## Tests & polish (joint, near the end)
-- [x] ≥8 dbt tests with severities + quarantine (Adam, 2026-12-03: 122 dbt
-      checks now, 121 pass + 1 real warn. `quality.quarantine_orders`/
+- [x] ≥8 dbt tests with severities + quarantine (Adam, 2026-12-03: 97 dbt
+      tests now, 96 pass + 1 real warn; the 122 quoted earlier was the whole
+      `dbt build` node count, not tests. `quality.quarantine_orders`/
       `quarantine_order_items` hold real quarantined rows with a reason,
       `fact_order_item` excludes them, and `run_pipeline.py` reports the
       real count instead of a hardcoded 0. See D23)
@@ -104,8 +105,8 @@ exists in `CLAUDE.md` / `docs/DESIGN.md` / `docs/decisions.md`.
       versions than this machine has installed). Dashboard screenshots
       added (Adam, 2026-12-03): all three charts, real runs, in
       `docs/screenshots/dashboard_1.png`/`_2.png`/`_3.png`
-- [ ] Add the instructor as a collaborator on the private GitHub repo (get
-      his username off Blackboard); required since the repo is private
+- [x] Add the instructor as a collaborator on the private GitHub repo
+      (Christ, 2026-12-07: not needed, nothing to do)
 - [x] Add `KAGGLE_API_TOKEN` as a repository secret and trigger the
       `Daily pipeline` workflow once by hand from the Actions tab to confirm
       it runs on GitHub, not just locally (Adam, 2026-11-29: confirmed a
@@ -119,9 +120,15 @@ exists in `CLAUDE.md` / `docs/DESIGN.md` / `docs/decisions.md`.
       our own track (Questions is graded individually)
 
 ## Report & slides (joint, split by who built what)
-- [ ] Report sections (Christ, matches Track A): Extraction; Running & reliability
-- [ ] Report sections (Adam, matches Track B): Sources; Data model; Transformation & data quality; Results
-- [ ] Report sections (joint): Question & users; Architecture; Limitations & next steps; Contributions & AI disclosure
+- [x] Report sections (Christ, matches Track A): Extraction; Running & reliability
+      (Christ, 2026-12-07: wording smoothed, draft notes removed, facts checked
+      against the code and the warehouse)
+- [x] Report sections (Adam, matches Track B): Sources; Data model; Transformation & data quality; Results
+      (Adam drafted; Christ's 2026-12-07 check fixed the test count, the FX
+      range, the dim_date size and the holiday finding)
+- [x] Report sections (joint): Question & users; Architecture; Limitations & next steps; Contributions & AI disclosure
+      (Christ, 2026-12-07: reviewed and corrected, AI disclosure written from
+      both our descriptions, Adam to confirm it reads right to him)
 - [ ] Slides (joint)
 
 ## Still open (carried over)
