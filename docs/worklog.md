@@ -718,5 +718,5 @@ rendered PDF page by page.
   quarter page blank), top-aligned the seller and tier tables side by side, kept the
   section 10 heading with its table, added the dashboard fix to the AI disclosure
   and the unit-test paragraph. Still 11 pages, appendix 6.
-- The `v1.0` tag points at the commit BEFORE these fixes. Move it once Adam has
-  looked, or leave it and tag `v1.0.1`.
+- The `v1.0` tag was first set before these fixes, then moved to the fixed commit
+  (`34f0da7`) on 2026-12-08. Adam needs `git pull --tags --force` to update his copy.
