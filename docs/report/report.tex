@@ -1,0 +1,50 @@
+% Final project report, DSC 620 Data Engineering.
+% Build: python scripts/report_data.py && latexmk -pdf report.tex   (from docs/report/)
+\documentclass[10pt,a4paper]{article}
+\input{preamble}
+\input{generated/numbers}
+
+\graphicspath{{../}{../screenshots/}{../assets/}}
+
+\begin{document}
+\pagestyle{plain}
+
+% ------------------------------------------------------------------ title
+\noindent
+\begin{minipage}[c]{0.24\linewidth}
+  \includegraphics[width=\linewidth]{lau_logo.png}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.73\linewidth}
+  {\sffamily\bfseries\Large\color{lau} Late Deliveries in a Brazilian E-Commerce Marketplace\par}
+  \vspace{2pt}
+  {\sffamily\small\itshape Which product categories, sellers and regions cause the most late deliveries, and do public holidays make it worse?\par}
+\end{minipage}
+
+\vspace{4pt}
+{\color{rule}\hrule height 0.8pt}
+\vspace{3pt}
+{\sffamily\scriptsize\color{mute}
+\textbf{DSC 620 Data Engineering, Lebanese American University} \textbar\ Course project, pair \textbar\ Instructor: Ahmad Audi\\
+Adam Dandan (202207867) \textbf{\&} Christ Trad (202506185) \textbar\ Repository: \texttt{github.com/A-D54/dsc620-late-deliveries} \textbar\ Final report, December 2026\par}
+\vspace{4pt}
+
+\begin{tcolorbox}[keybox,title={At a glance}]
+\small
+\textbf{Answer.} Of \Delivered{} delivered order items, \textbf{\LateRate\%} arrived after the date promised at checkout (95\% CI \LateRateLo--\LateRateHi\%). Lateness follows the \emph{destination}: customers in the \textbf{\CustTopRegion} see \CustTopRate\% late items, \CustTopRatio$\times$ the rate in the \CustLowRegion{} (\CustLowRate\%), and wait \CustTopDays{} days on average against \MeanDeliveryDays{} overall. It is spread widely over sellers (the top 5\% of sellers by late items hold \TopFivePctShare\% of late items but also \TopFivePctItemShare\% of volume) and over categories (the 8 largest hold \TopEightCatShare\% of late items by sheer volume). \textbf{Public holidays do not make it worse}: orders bought on a holiday were late \HolRate\% of the time against \NormRate\% otherwise, and after removing the month effect the odds of lateness are \emph{lower} on holidays (odds ratio \CmhOR, $p$\,\CmhP).
+
+\smallskip
+\textbf{Pipeline.} 3 sources, one command (\code{python run\_pipeline.py}), 7 schemas in one DuckDB file, \ModelsTotal{} dbt models, \TestsTotal{} dbt tests and \PytestTotal{} pytest tests on every run, and a second run that provably changes nothing (\IdemTables{} tables compared by row count and content hash).
+\end{tcolorbox}
+
+\input{sections/s01_question}
+\input{sections/s02_sources}
+\input{sections/s03_architecture}
+\input{sections/s04_extraction}
+\input{sections/s05_transformation}
+\input{sections/s06_model}
+\input{sections/s07_results}
+\input{sections/s08_running}
+\input{sections/s09_limits}
+\input{sections/s10_contrib}
+
+\end{document}

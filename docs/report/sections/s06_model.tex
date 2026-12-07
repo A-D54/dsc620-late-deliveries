@@ -1,0 +1,71 @@
+\section{Data model}
+\label{sec:model}
+\begin{tcolorbox}[keybox,title={Grain of the fact table}]
+\small One row per \textbf{order item}, identified by \code{(order\_id, order\_item\_id)}. An order can hold items from several sellers and products, and lateness has to be attributable to the seller and product of \emph{each item}, not smeared over the order (\dec{D3}). Delivery timing is per order and is carried onto every item of it, so rates in this report are item-weighted; statistical tests use one row per order to avoid counting an order several times. Payments are per order and would fan out at this grain, so they are not joined.
+\end{tcolorbox}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+\tikzset{dim/.style={draw=goldc!80!black,fill=goldc!10,thick,rounded corners=2pt,inner sep=0pt,font=\sffamily\tiny},
+  hd/.style={fill=goldc!80!black,text=white,font=\sffamily\scriptsize\bfseries,inner sep=2pt,anchor=south west,minimum width=#1},
+  fk/.style={font=\sffamily\tiny\bfseries,text=lau,inner sep=0.5pt}}
+% fact
+\node[draw=lau,fill=lausoft,thick,rounded corners=2pt,inner sep=4pt,align=left,font=\sffamily\tiny,minimum width=5.4cm] (F) at (8.6,0) {%
+\textbf{\scriptsize fact\_order\_item}\hspace{1.2em}\textit{grain: 1 order item}\\[1pt]
+\textbf{keys}\ \code{order\_id}, \code{order\_item\_id} (degenerate, PK)\\
+\textbf{FK}\ \code{purchase\_date\_key}, \code{estimated\_date\_key}, \code{delivered\_date\_key}\\
+\textbf{FK}\ \code{product\_id}, \code{customer\_unique\_id}, \code{seller\_key}\ (point in time)\\
+\textbf{measures}\ \code{price}, \code{freight\_value}, \code{price\_usd}, \code{freight\_usd},\\
+\hspace{2.6em}\code{delivery\_days}, \code{days\_late}\\
+\textbf{flags}\ \code{is\_late}, \code{is\_delivered}, \code{order\_status}};
+% dims
+\node[dim,align=left,inner sep=3pt,minimum width=4.7cm] (D) at (8.6,3.2) {%
+\textbf{\scriptsize dim\_date}\ (\DimDateRows{} rows, 3 roles)\\
+\textbf{PK} \code{date\_key} (YYYYMMDD) \hspace{0.5em} \code{full\_date}\\
+\code{is\_weekend}, \code{is\_brazil\_holiday} (Nager.Date)\\
+\code{year}, \code{quarter}, \code{month}, \code{year\_month}, \code{day\_name}, \code{is\_unknown}};
+\node[dim,align=left,inner sep=3pt,minimum width=3.9cm] (P) at (2.3,0.2) {%
+\textbf{\scriptsize dim\_product}\ (\DimProductRows{})\\
+\textbf{PK} \code{product\_id}\\
+\code{product\_category\_name\_english}\\
+\code{name/description\_length}, \code{photos\_qty}\\
+\code{weight\_g}, \code{length/height/width\_cm}};
+\node[dim,align=left,inner sep=3pt,minimum width=3.9cm] (C) at (14.9,0.2) {%
+\textbf{\scriptsize dim\_customer}\ (\DimCustomerRows{})\\
+\textbf{PK} \code{customer\_unique\_id}\\
+\code{customer\_city}, \code{customer\_state}\\
+\code{customer\_region} (from the seed)\\
+\code{customer\_zip\_code\_prefix}};
+\node[dim,align=left,inner sep=3pt,minimum width=5.2cm,draw=lau,fill=lausoft] (S) at (8.6,-3.2) {%
+\textbf{\scriptsize dim\_seller}\ (\DimSellerRows{} rows) \textcolor{lau}{\textbf{SCD Type 2}}\\
+\textbf{PK} \code{seller\_key} = \code{md5(seller\_id | effective\_from)}\\
+\code{seller\_id}, \textbf{\code{on\_time\_tier}} (tracked), \code{effective\_from},\\
+\code{effective\_to}, \code{is\_current}, \code{seller\_city/state/region}};
+% relations
+\draw[flow] ([xshift=-1.6cm]F.north) -- node[fk,left,pos=0.5]{purchase} ([xshift=-1.6cm]D.south);
+\draw[flow] (F.north) -- node[fk,right,pos=0.45,xshift=-2pt]{estimated} (D.south);
+\draw[flow] ([xshift=1.6cm]F.north) -- node[fk,right,pos=0.5]{delivered} ([xshift=1.6cm]D.south);
+\draw[flow] (F.west) -- node[fk,above]{product} (P.east);
+\draw[flow] (F.east) -- node[fk,above]{customer} (C.west);
+\draw[flow,draw=lau,very thick] (F.south) -- node[fk,right,align=left,pos=0.45]{seller\_key: purchase date\\in $[$effective\_from, effective\_to$)$} (S.north);
+\end{tikzpicture}
+\caption{The star schema: one fact table and four dimensions. \code{dim\_date} is role-playing (purchase, estimated and delivered date). \code{dim\_seller} is the Type-2 dimension. Every dimension holds an unknown member (\code{'-1'}, or \code{19000101} for dates) so a missing match never becomes a \textsc{null} foreign key.}
+\label{fig:star}
+\end{figure}
+
+\subsection{SCD Type 2: the seller's on-time tier}
+Olist's own seller attributes never change in the dump, so a Type-2 dimension on a raw attribute would never get a second version. Instead \code{dim\_seller} tracks a \emph{derived, as-of} attribute, \code{on\_time\_tier}, banded from the seller's rolling on-time rate as orders accumulate \dec{D5}. The chain is: \code{silver\_seller\_rolling\_on\_time\_rate} (arithmetic) $\to$ \code{int\_seller\_on\_time\_tier} (the thresholds) $\to$ the dbt snapshot \code{dim\_seller\_history} (check strategy on \code{on\_time\_tier}, so a new row appears only when a tier really changes) $\to$ \code{dim\_seller}. The fact then joins to the version in effect on the \emph{purchase date}:
+
+\begin{lstlisting}[style=sql]
+left join gold.dim_seller ds
+  on  ds.seller_id = j.seller_id
+  and j.purchase_date >= ds.effective_from
+  and (ds.effective_to is null or j.purchase_date < ds.effective_to)
+\end{lstlisting}
+
+dbt stamps a new snapshot row with wall-clock time, which is nowhere near 2016--2018, so almost every order would miss its version. Each seller's \emph{first} version is therefore backdated to 1900-01-01, while later genuine tier changes keep their real timestamp \dec{D21}; sellers with no delivered order get one \emph{Unrated} version spanning all time.
+
+\begin{tcolorbox}[warnbox]
+\textbf{What the current data does and does not show.} The point-in-time join works and is tested, but in this warehouse every seller has exactly \SellerVersionsMax{} version, because the data was caught up to the last order in a single run; new versions appear only as scheduled runs accumulate day by day. Two further caveats: the tier is computed from a seller's whole loaded history, so the backdated first version lets an order see a tier that includes \emph{later} orders (hindsight), and there is no minimum order count, so \PoorSmall{} of the \PoorAll{} Poor sellers (\PoorSmallPct\%) have fewer than 10 delivered orders.
+\end{tcolorbox}

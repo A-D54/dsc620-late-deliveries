@@ -1,0 +1,86 @@
+\section{Extraction}
+\label{sec:extraction}
+Every source is pulled by code, one module per source in \code{src/extract/}, with no manual step. Whatever a source returns is saved untouched first; flattening happens only when it is loaded into DuckDB.
+
+\begin{table}[H]
+\centering\tablefont\zebra
+\begin{tabularx}{\linewidth}{@{}L{2.0cm}YYY@{}}
+\rowcolor{lau}\hdr{Concern} & \hdr{Olist (Kaggle)} & \hdr{Nager.Date} & \hdr{Frankfurter}\\
+\textbf{Method} & Kaggle API download of \code{olistbr/brazilian-ecommerce}; each CSV loaded with \code{read\_csv\_auto} into \code{raw\_operational} & One \code{GET} per year, 2015--2024 & One \code{GET} for the whole range\\
+\textbf{Keys} & \code{KAGGLE\_API\_TOKEN}, read from \code{.env} by \code{python-dotenv}. \code{.env} is gitignored; \code{.env.example} lists the name with no value & None needed & None needed\\
+\textbf{Pagination} & Not applicable: one archive & Not applicable: one call returns a full year & Not applicable: one call returns the full range\\
+\textbf{Errors} & Missing token or CSVs raise an explicit error; the run stops and is logged \dec{D13} & \code{timeout=10}, \code{raise\_for\_status()}: any HTTP error stops the run & Same\\
+\textbf{Rate limits, politeness} & One download, skipped when the CSVs exist & Descriptive \code{User-Agent} with a contact, 0.2\,s pause between calls; pulled once, then skipped \dec{D18} & \code{User-Agent}, a single call, skipped once loaded\\
+\textbf{Raw untouched} & CSVs as downloaded, \code{data/raw/olist/} & Verbatim JSON, \code{data/raw/holidays/\{year\}.json} & Verbatim JSON, \code{data/raw/fx/\{range\}.json}\\
+\textbf{Manifest} & One entry per table loaded & One per year, one for the load & One per pull, one for the load\\
+\textbf{Re-run} & Tables replaced, never appended & Files rewritten identically & Same\\
+\end{tabularx}
+\caption{How each source is pulled. The manifest, \code{data/raw/manifest.json}, is append-only and records source, URL or query, time, record count and a note for every pull.}
+\end{table}
+
+\begin{tcolorbox}[notebox]
+\textbf{What is deliberately not handled.} There is no automatic retry or back-off: a transient HTTP error stops the run, which then writes a failed row to \code{run\_log} and exits non-zero. With 11 API calls in total, no rate limit is ever approached, so only pacing is implemented. Nothing is scraped, so \code{robots.txt} does not apply: both APIs are public and the dataset is an authorised download.
+\end{tcolorbox}
+
+\subsection{Incremental extraction with a watermark and an overlap window}
+Olist is a static dump, so a daily run against it would load nothing new after day one. The pipeline therefore \emph{simulates a daily feed}: each run moves a cutoff date forward and only orders up to that date enter the pipeline \dec{D6, D20}. The operational database \code{raw\_operational} is never touched; a separate step reads it with SQL and upserts only the two growing tables, \code{orders} and \code{order\_items}, into the \code{raw} schema.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+\tikzset{rowlab/.style={anchor=east,font=\sffamily\scriptsize\bfseries},inbar/.style={anchor=west,font=\sffamily\tiny}}
+% state after run n
+\node[rowlab] at (3.1,0) {state after run $n$};
+\fill[silverc!35] (3.3,-0.2) rectangle (10,0.2);
+\node[inbar] at (3.4,0) {loaded in earlier runs};
+\draw[very thick,lau] (10,-0.38) -- (10,0.38);
+\node[anchor=west,font=\sffamily\tiny] at (10.08,0) {$W_n=C_n$};
+% run n+1 pulls
+\node[rowlab] at (3.1,1.5) {run $n{+}1$ pulls};
+\fill[pattern=north east lines,pattern color=chartorange] (9.16,1.3) rectangle (10,1.7);
+\draw[chartorange,thick] (9.16,1.3) rectangle (10,1.7);
+\fill[lau!35] (10,1.3) rectangle (13.6,1.7);
+\draw[lau,thick] (10,1.3) rectangle (13.6,1.7);
+\node[font=\sffamily\tiny] at (11.8,1.5) {new slice: 30 days};
+\node[anchor=east,font=\sffamily\tiny,text=chartorange!70!black] at (9.08,1.5) {overlap: 7 days, re-pulled and replaced in place};
+% state after run n+1
+\node[rowlab] at (3.1,3.0) {state after run $n{+}1$};
+\fill[silverc!35] (3.3,2.8) rectangle (13.6,3.2);
+\node[inbar] at (3.4,3.0) {loaded in earlier runs and in this run};
+\draw[very thick,lau] (13.6,2.62) -- (13.6,3.38);
+\node[anchor=west,font=\sffamily\tiny] at (13.68,3.0) {$W_{n+1}=C_{n+1}$};
+% alignment guides and the cutoff step
+\draw[dotted,mute] (10,0.4) -- (10,1.28);
+\draw[dotted,mute] (10,1.72) -- (10,2.78);
+\draw[dotted,mute] (13.6,1.72) -- (13.6,2.78);
+\draw[<->,mute] (10,-0.75) -- (13.6,-0.75) node[midway,below,font=\sffamily\tiny,text=ink]{new cutoff $C_{n+1}=C_n+30$ days};
+\draw[->,thick,ink!60] (3.3,-1.45) -- (15.9,-1.45) node[right,font=\sffamily\tiny]{purchase time};
+\end{tikzpicture}
+\caption{One incremental run. The window starts at $W-7$ days and ends at the new cutoff $C$; the watermark $W$ is the latest purchase timestamp loaded. Rows in the overlap are replaced in place, so re-pulling them cannot duplicate anything.}
+\label{fig:incremental}
+\end{figure}
+
+\begin{minipage}[t]{0.55\linewidth}
+\textbf{One run, step by step}
+\begin{enumerate}[leftmargin=1.3em,itemsep=1pt,label=\textbf{\arabic*.}]\small
+\item Read the saved state $(W, C_{prev})$ from \code{pipeline.watermark}.
+\item New cutoff $C=\min(C_{prev}+30\,\text{d},\ \text{last order date})$.
+\item Select orders with purchase time in $[W-7\,\text{d},\ \text{end of }C]$ and all their items.
+\item In \emph{one transaction}: delete those orders and items from \code{raw}, insert the pulled rows with \code{\_loaded\_at}.
+\item Reconcile: rows extracted $=$ rows loaded, else the run fails.
+\item Save $W=\max$ purchase time loaded and $C$; append a manifest entry.
+\end{enumerate}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.42\linewidth}
+\textbf{Parameters and evidence}\par\vspace{2pt}
+\tablefont\zebra
+\begin{tabularx}{\linewidth}{@{}L{2.55cm}Y@{}}
+\rowcolor{lau}\hdr{Flag} & \hdr{Effect}\\
+\code{--advance-days} & cutoff step, default 30\\
+\code{--overlap-days} & re-pull depth, default 7\\
+\code{--no-advance} & same cutoff again\\
+\code{--full} & catch up to the last order\\
+\end{tabularx}
+\par\vspace{3pt}
+\caveat{Cold start on GitHub Actions: cutoff 2016-10-03, 28 extracted, 28 loaded. Later re-run at the final cutoff: 2 orders re-pulled from the overlap and replaced identically. Behaviour is pinned by 13 pytest tests, including \code{test\_a\_changed\_source\_row\_inside\_the\_overlap\_is\_updated}.}
+\end{minipage}

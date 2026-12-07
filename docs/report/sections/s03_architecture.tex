@@ -1,0 +1,83 @@
+\section{Architecture}
+\label{sec:architecture}
+The pipeline follows the medallion pattern and maps one-to-one onto the raw, staging and warehouse layers the assignment asks for. Everything lives in a single DuckDB file, \code{data/warehouse.duckdb}, split into schemas, so nothing beyond the git repository has to be kept in sync between the two of us \dec{D7}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+% tier backgrounds
+\begin{scope}[on background layer]
+  \fill[rule!45,rounded corners=3pt] (0,-0.1) rectangle (2.6,5.75);
+  \fill[bronze!14,rounded corners=3pt] (2.95,-0.1) rectangle (6.45,5.75);
+  \fill[silverc!16,rounded corners=3pt] (6.8,-0.1) rectangle (10.2,5.75);
+  \fill[goldc!16,rounded corners=3pt] (10.55,-0.1) rectangle (13.95,5.75);
+  \fill[chartblue!10,rounded corners=3pt] (14.3,-0.1) rectangle (16.9,5.75);
+\end{scope}
+\node[tag=ink!60] at (1.3,5.45) {SOURCES};
+\node[tag=bronze] at (4.7,5.45) {BRONZE \textbar\ raw, never edited};
+\node[tag=silverc] at (8.5,5.45) {SILVER \textbar\ conform};
+\node[tag=goldc!80!black] at (12.25,5.45) {GOLD \textbar\ classify};
+\node[tag=chartblue] at (15.6,5.45) {SERVE};
+
+% sources
+\node[src,minimum width=2.25cm,minimum height=1.05cm] (S1) at (1.3,4.4) {\textbf{Olist} (Kaggle)\\9 CSV tables};
+\node[src,minimum width=2.25cm,minimum height=1.05cm] (S2) at (1.3,2.75) {\textbf{Nager.Date}\\holidays API};
+\node[src,minimum width=2.25cm,minimum height=1.05cm] (S3) at (1.3,1.1) {\textbf{Frankfurter}\\BRL$\to$USD API};
+
+% bronze
+\node[box=bronze,minimum width=3.1cm,minimum height=1.05cm] (B1) at (4.7,4.4) {\code{data/raw/} files\\untouched + \code{manifest.json}};
+\node[box=bronze,minimum width=3.1cm,minimum height=1.05cm] (B2) at (4.7,2.75) {\code{raw\_operational}\\11 tables, full dump};
+\node[box=bronze,minimum width=3.1cm,minimum height=1.05cm] (B3) at (4.7,1.1) {\code{raw} (incremental)\\orders, order\_items, \code{\_loaded\_at}};
+
+% silver
+\node[box=silverc,minimum width=3.0cm,minimum height=1.3cm] (Sv2) at (8.62,4.4) {\textbf{silver}: \ModelsSilver{} models\\standardize, null placeholders,\\flag invalid rows, descriptive joins};
+\node[box=silverc,minimum width=3.0cm,minimum height=1.3cm] (Sv1) at (8.62,2.4) {\textbf{staging}: \ModelsStaging{} models + seed\\1:1 per source table\\rename, cast, dedup};
+
+% gold
+\node[box=goldc,minimum width=3.0cm,minimum height=1.5cm] (G1) at (12.25,4.35) {\textbf{gold}: \ModelsGold{} models + snapshot\\\code{dim\_date, dim\_product,}\\\code{dim\_customer, dim\_seller}\\\code{fact\_order\_item}};
+\node[bad,minimum width=3.0cm,minimum height=1.1cm] (G2) at (12.25,2.2) {\textbf{quality}: \ModelsQuality{} models\\\code{quarantine\_orders/items}\\each row with a reason};
+
+% serve
+\node[box=chartblue,minimum width=2.1cm,minimum height=2.6cm] (D) at (15.6,3.3) {\textbf{Dash}\\dashboard\\3 charts\\2 callbacks\\reads gold};
+
+% flows
+\draw[thick,draw=ink!70] (S1.east) -- (2.7,4.4);
+\draw[thick,draw=ink!70] (S2.east) -- (2.7,2.75);
+\draw[thick,draw=ink!70] (S3.east) -- (2.7,1.1);
+\draw[thick,draw=ink!70] (2.7,1.1) -- (2.7,4.4);
+\draw[flow] (2.7,4.4) -- (B1.west);
+\node[lab,rotate=90] at (2.87,2.75) {save as received};
+\draw[flow] (B1) -- node[lab,right]{load} (B2);
+\draw[flow] (B2) -- node[lab,right]{SQL, watermark + overlap} (B3);
+\draw[dflow] (B2.east) -- node[lab,above,pos=0.5,align=center]{dims,\\APIs} (Sv1.west);
+\draw[flow] (B3.east) -| node[lab,pos=0.2,above]{orders, items} ([xshift=-5mm]Sv1.south);
+\draw[flow] (Sv1) -- (Sv2);
+\draw[flow] (Sv2) -- (G1);
+\draw[qflow] (Sv2.south east) -- node[lab,pos=0.55,below,text=qred]{flag} (G2.north west);
+\draw[qflow] (G2.north) -- node[lab,right,text=qred]{excluded} (G1.south);
+\draw[flow] (G1.east) -- (D.west |- G1.east);
+
+% orchestration band
+\node[box=lau,minimum width=7.6cm,minimum height=0.8cm,fill=lausoft] (O1) at (3.9,-1.05) {\code{run\_pipeline.py}: extract $\to$ seed $\to$ run $\to$ snapshot $\to$ run $\to$ \textbf{test} $\to$ log};
+\node[box=lau,minimum width=4.7cm,minimum height=0.8cm,fill=lausoft] (O2) at (10.15,-1.05) {GitHub Actions: daily cron, pytest first,\\warehouse cached between runs};
+\node[box=lau,minimum width=3.4cm,minimum height=0.8cm,fill=lausoft] (O3) at (15.0,-1.05) {\code{pipeline} schema\\watermark, \code{run\_log}};
+\draw[dflow] (O3.north) |- node[lab,above,pos=0.8]{watermark in, run log out} ([yshift=-1.5mm]B3.south east);
+\end{tikzpicture}
+\caption{End-to-end architecture. Solid arrows move data forward; the red path is the quarantine route. Dashed arrows: dimension tables are read in full from \code{raw\_operational}, while orders and items arrive through the incremental \code{raw} schema; the \code{pipeline} schema supplies the watermark and receives the run log.}
+\label{fig:architecture}
+\end{figure}
+
+\begin{table}[H]
+\centering\tablefont\zebra
+\begin{tabularx}{\linewidth}{@{}L{2.4cm}L{1.6cm}L{4.3cm}Y@{}}
+\rowcolor{lau}\hdr{Schema} & \hdr{Tier} & \hdr{Contents} & \hdr{Rule it enforces}\\
+\code{raw\_operational} & Bronze & 9 Olist tables, \code{holidays}, \code{fx\_rates} & The store's database and the API pulls, loaded as received and never edited.\\
+\code{raw} & Bronze & \code{orders}, \code{order\_items} with \code{\_loaded\_at} & Incremental slice by order date, upserted on \code{order\_id} \dec{D20}.\\
+\code{staging} & Silver & \ModelsStaging{} models, seed \code{br\_state\_region\_map} & One model per source table; rename, cast, dedup on the natural key (latest load wins).\\
+\code{silver} & Silver & \ModelsSilver{} models & \emph{Silver conforms}: values every consumer would agree on, no business thresholds.\\
+\code{gold} & Gold & 4 dimensions, 1 fact, 1 tier model, 1 snapshot & \emph{Gold classifies}: \code{is\_late}, tiers and other business rules live here only.\\
+\code{quality} & Gold & 2 quarantine tables & Rows that fail a rule, kept with a \code{reason}, never silently dropped \dec{D23}.\\
+\code{pipeline} & Ops & \code{watermark}, \code{run\_log} & State and audit trail of every run.\\
+\end{tabularx}
+\caption{The seven schemas. dbt reads sources with \code{source()} and everything downstream with \code{ref()}, so no model hard-codes a table name.}
+\end{table}

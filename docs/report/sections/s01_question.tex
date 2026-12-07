@@ -1,0 +1,17 @@
+\pagestyle{fancy}
+\section{Question and users}
+Olist is a Brazilian marketplace that connects small sellers to shoppers. The pipeline answers one operational question about its orders from \OrderDateMin{} to \OrderDateMax{}: \emph{which product categories, sellers and regions cause the most late deliveries, and do public holidays make it worse?}
+
+The intended user is an operations or logistics lead. They do not need a dump of orders; they need ranked, defensible answers they can act on: which sellers to coach or drop, whether to buy extra carrier capacity around holidays, and which regions need a more honest promised date. The dashboard (section~\ref{sec:results}) is built around exactly those three cuts.
+
+\begin{table}[H]
+\centering\tablefont\zebra
+\begin{tabularx}{\linewidth}{@{}L{2.6cm}Y L{4.6cm}@{}}
+\rowcolor{lau}\hdr{Term} & \hdr{Definition} & \hdr{Why}\\
+\textbf{Delivered item} & An order item whose order has status \code{delivered} \emph{and} a recorded delivery date. & Only these have a known outcome.\\
+\textbf{Late} & \code{delivered\_date > estimated\_date}, the date promised at checkout \dec{D9}. & Matches what the customer was promised, not the carrier hand-off.\\
+\textbf{Undelivered} & Cancelled, lost or in transit at the end of the data: \LateNull{} items. Lateness is \textsc{null} (unknown), never false. & Counting them as on time or late would invent data.\\
+\textbf{Late rate} & Late items $\div$ delivered items, shown with a 95\% Wilson interval. & The one number every chart reports.\\
+\end{tabularx}
+\caption{Definitions used throughout. The unit of analysis is the order item, the grain of the fact table (section~\ref{sec:model}).}
+\end{table}

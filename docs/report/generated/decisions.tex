@@ -1,0 +1,23 @@
+D1 & Topic 8: online store late deliveries & 2026-11 \\
+D2 & Medallion layering (Bronze/Silver/Gold) mapped to raw/staging/warehouse & 2026-11 \\
+D3 & Fact grain = one order item & 2026-11 \\
+D4 & Extensions: dbt + Scheduling (required), History (bonus) & 2026-11 \\
+D5 & History via a derived `on\_\allowbreak{}time\_\allowbreak{}tier` on `dim\_\allowbreak{}seller` & 2026-11 \\
+D6 & Simulate a daily feed by advancing a date cutoff & 2026-11 \\
+D7 & Warehouse engine: DuckDB only & 2026-11-11 \\
+D8 & USD conversion via Frankfurter, as of the order date & 2026-11 \\
+D9 & "Late" definition & 2026-11 \\
+D10 & Full dbt project structure: profiles.yml kept in-repo & 2026-11-11 \\
+D11 & `region` as a derived dimension attribute (via a dbt seed) & 2026-11-11 \\
+D12 & Split Silver into staging + silver; split Gold into dimensions + facts & 2026-11-11 \\
+D13 & Kaggle auth: KAGGLE\_\allowbreak{}API\_\allowbreak{}TOKEN, not username/key & 2026-11-11 \\
+D14 & Work split into two parallel tracks, converging at the fact table & 2026-11-28 \\
+D15 & customer\_\allowbreak{}unique\_\allowbreak{}id collapse: deterministic pick, not a join to orders & 2026-11-28 \\
+D16 & Product category: fallback chain instead of dropping untranslated rows & 2026-11-28 \\
+D17 & Seeds land in the staging schema & 2026-11-28 \\
+D18 & Holidays/FX: load into DuckDB via Python, not read\_\allowbreak{}json\_\allowbreak{}auto & 2026-11-28 \\
+D19 & Date problems are flagged in silver\_\allowbreak{}orders, and sparse months stay off the chart & 2026-11-28 \\
+D20 & Incremental feed: a raw schema, a watermark table and a moving cutoff & 2026-11-28 \\
+D21 & Seller History extension: check-strategy snapshot, backdated first version & 2026-11-29 \\
+D22 & FX pull covers the real order range, not just the proposal's proof window & 2026-11-29 \\
+D23 & Real quarantine logic, and what rows\_\allowbreak{}quarantined means in the run\_\allowbreak{}log & 2026-12-03 %

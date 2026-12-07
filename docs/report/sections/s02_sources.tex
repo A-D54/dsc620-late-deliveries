@@ -1,0 +1,33 @@
+\section{Sources}
+\label{sec:sources}
+Three sources of two types, one of them a relational database and two of them keyless public APIs. Every source was proven with at least 50 records pulled by code before it was adopted.
+
+\begin{table}[H]
+\centering\tablefont\zebra
+\begin{tabularx}{\linewidth}{@{}L{1.9cm}L{1.6cm}L{3.5cm}L{3.9cm}L{2.5cm}Y@{}}
+\rowcolor{lau}\hdr{Source} & \hdr{Type} & \hdr{Access} & \hdr{Volume} & \hdr{Updates} & \hdr{Terms}\\
+\textbf{Olist} Brazilian e-commerce (Kaggle) & Relational database, 9 tables & Kaggle API download with \code{KAGGLE\_API\_TOKEN}, loaded into DuckDB, read back with SQL & \OpOrders{} orders, \OpItems{} items, \OpProducts{} products, \OpSellers{} sellers, \UniqueCustomers{} customers; \OrderDateMin{} to \OrderDateMax{} & Static dump; a daily feed is simulated by a moving cutoff \dec{D6} & CC BY-NC-SA 4.0: attribution, non-commercial\\
+\textbf{Nager.Date} public holidays & REST API, no key & \code{GET /api/v3/}\allowbreak\code{PublicHolidays/}\allowbreak\code{\{year\}/BR}, one call per year & \OpHolidayRows{} rows for \HolidayYears{} years (2015--2024), \HolidayDates{} distinct dates & Yearly calendars & Free public API\\
+\textbf{Frankfurter} FX (ECB rates) & REST API, no key & One range call, \code{from=BRL\&to=USD}, \code{2016-09-01..2018-11-12} & \OpFxRows{} quoted daily rates (\FxQuotedInRange{} inside the order period) & ECB publishes each business day & Free, open ECB data\\
+\end{tabularx}
+\caption{The three sources. Counts are read from the warehouse by \code{scripts/report\_data.py}.}
+\end{table}
+
+\Needspace*{9cm}
+\subsection*{What profiling revealed}
+Each source was profiled before any model was written. The findings below are the ones that changed the design; the decision tags point to \code{docs/decisions.md}.
+
+\begin{table}[H]
+\centering\tablefont\zebra
+\begin{tabularx}{\linewidth}{@{}L{1.5cm}YY@{}}
+\rowcolor{lau}\hdr{Source} & \hdr{Finding} & \hdr{What we did}\\
+Olist & \code{customer\_id} is a per-order key: \UniqueCustomers{} real customers hide in \OpCustomerRows{} rows, \RepeatCustomers{} of them repeat buyers and \ConflictingCustomers{} with a conflicting state or city & \code{dim\_customer} is keyed on \code{customer\_unique\_id}; conflicts resolved by a fixed tie-break (lowest \code{customer\_id}) \dec{D15}\\
+Olist & \NoCategory{} products have no category and \Untranslated{} have none in English & Fallback chain English, then Portuguese, then ``unknown category'', so no item drops out of the category chart \dec{D16}\\
+Olist & \DeliveredNoDate{} orders are \code{delivered} with no delivery date; \CanceledWithDate{} non-delivered orders carry one; none is delivered before it was bought & Flagged in \code{silver\_orders.date\_issue}, then warned or quarantined (section~\ref{sec:transform}) \dec{D19, D23}\\
+Olist & 2016-09 has \SeptDelivered{} delivered items, all late, which plots as 100\% & Months under 100 delivered items stay off the chart (\MonthsHidden{} hidden) \dec{D19}\\
+Olist & Payments (\OpPayments{} rows) are per order; reviews (\OpReviews{}) and geolocation (\OpGeo{}) are not needed & Not joined at item grain: it would fan the fact table out \dec{D3}\\
+Nager.Date & Regional holidays share a date, so \OpHolidayRows{} rows reduce to \HolidayDates{} dates; only \DimDateHoliday{} of the \DimDateDays{} days in the order period are holidays & \code{silver\_holidays} keeps one row per date; \code{dim\_date.is\_brazil\_holiday} \dec{D18}\\
+Frankfurter & ECB quotes business days only. BRL/USD moved \FxSwing\% from its low (\FxLow) to its high (\FxHigh) during the orders, so one flat rate would be wrong & As-of join on the purchase date, last quote carried forward, never interpolated \dec{D8}; pull covers the order range, the 84 leftover 2023 test rows never join \dec{D22}\\
+\end{tabularx}
+\caption{Profiling findings and the decisions they produced.}
+\end{table}

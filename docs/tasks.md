@@ -129,6 +129,18 @@ exists in `CLAUDE.md` / `docs/DESIGN.md` / `docs/decisions.md`.
 - [x] Report sections (joint): Question & users; Architecture; Limitations & next steps; Contributions & AI disclosure
       (Christ, 2026-12-07: reviewed and corrected, AI disclosure written from
       both our descriptions, Adam to confirm it reads right to him)
+- [x] LaTeX report as the PDF deliverable (Christ, 2026-12-07): `docs/report/`,
+      built by `python scripts/build_report.py` into `docs/report.pdf`
+      (11 pages, limit is 12) and `docs/report_appendix.pdf` (6 pages,
+      supplementary). Follows the assignment's section order, all numbers
+      generated from the warehouse. Adam: read it, especially section 10 and
+      the new analyses in section 7 (order-level holiday test, seller
+      concentration), since the questions are graded individually. The older
+      Word report (`docs/report.docx`, `scripts/build_report_docx.py`) is now
+      redundant; decide together whether to delete it
+- [x] Pin `requirements.txt` (Christ, 2026-12-08): runtime packages pinned to
+      the versions in use (appendix, section H); authoring-only packages moved
+      to `requirements-dev.txt`
 - [ ] Slides (joint)
 
 ## Still open (carried over)

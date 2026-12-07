@@ -8,8 +8,8 @@ $ python run_pipeline.py --full
   dbt snapshot: 1 success
   dbt run: 23 success
   dbt test: 96 pass, 1 warn
-  run_log: wrote 20261203_204614_93f9f6 (success)
-  pipeline run 20261203_204614_93f9f6 finished: success
+  run_log: wrote 20261207_205843_433024 (success)
+  pipeline run 20261207_205843_433024 finished: success
 
 $ python run_pipeline.py --no-advance
   extract: cutoff 2018-10-17, window from 2018-10-10 17:30:18, watermark 2018-10-17 17:30:18 -> 2018-10-17 17:30:18
@@ -20,8 +20,8 @@ $ python run_pipeline.py --no-advance
   dbt snapshot: 1 success
   dbt run: 23 success
   dbt test: 96 pass, 1 warn
-  run_log: wrote 20261203_204637_95bfc2 (success)
-  pipeline run 20261203_204637_95bfc2 finished: success
+  run_log: wrote 20261207_205956_a4171a (success)
+  pipeline run 20261207_205956_a4171a finished: success
 
 table                              run 1 rows run 2 rows  same content
 raw.orders                             99,441     99,441  yes

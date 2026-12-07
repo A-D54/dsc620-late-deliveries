@@ -1,0 +1,94 @@
+\section{Running and reliability}
+\label{sec:running}
+\textbf{How to run} (from a fresh clone; the README has the full text and the manual Olist fallback):
+
+\begin{lstlisting}[style=shell]
+pip install -r requirements.txt
+cp .env.example .env            # add your own KAGGLE_API_TOKEN
+python run_pipeline.py          # extract, transform, test, load; one log, one run_log row
+python dashboard/app.py         # the Dash app
+python run_pipeline.py --no-advance   # same cutoff again: changes nothing
+python scripts/prove_idempotency.py   # runs both modes and compares every table
+python -m pytest                      # unit tests
+\end{lstlisting}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[x=1cm,y=0.78cm]
+\tikzset{st/.style={proc,minimum width=2.75cm,minimum height=0.95cm,font=\sffamily\tiny}}
+% try block
+\begin{scope}[on background layer]
+\draw[dashed,thick,draw=mute,fill=zebra,rounded corners=3pt] (-0.2,0.35) rectangle (16.9,4.55);
+\end{scope}
+\node[anchor=north west,font=\sffamily\tiny\bfseries,text=mute] at (-0.1,4.5) {try: a failed step, a failed reconcile or any exception ends the run};
+% row A
+\node[term] (A0) at (0.6,3.2) {start};
+\node[st] (A1) at (3.4,3.2) {ensure sources loaded\\(skip when present)};
+\node[st] (A2) at (6.5,3.2) {extract next window\\watermark, overlap, cutoff};
+\node[st] (A3) at (9.6,3.2) {reconcile\\extracted $=$ loaded};
+\node[st] (A4) at (12.7,3.2) {\code{dbt seed}\\region seed};
+\node[st] (A5) at (15.6,3.2) {\code{dbt run}\\(non-strict)};
+% row B
+\node[st] (B1) at (15.6,1.35) {\code{dbt snapshot}\\seller history};
+\node[st] (B2) at (12.7,1.35) {\code{dbt run}\\dim\_seller, fact};
+\node[st] (B3) at (9.6,1.35) {\code{dbt test}\\\TestsTotal{} tests};
+\node[st] (B4) at (6.5,1.35) {count quarantined\\items};
+% outputs
+\node[box=lau,minimum width=3.6cm,minimum height=0.95cm,fill=lausoft] (L) at (3.4,-0.95) {write one \code{run\_log} row\\always, also on failure};
+\node[term,minimum height=0.8cm] (E1) at (8.6,-0.95) {exit code: 0 on success, 1 on failure};
+\foreach \a/\b in {A0/A1,A1/A2,A2/A3,A3/A4,A4/A5} \draw[flow] (\a) -- (\b);
+\draw[flow] (A5.south) -- (B1.north);
+\foreach \a/\b in {B1/B2,B2/B3,B3/B4} \draw[flow] (\a) -- (\b);
+\draw[flow,draw=lau,very thick] (B4.south) |- node[lab,pos=0.2,right,text=lau]{success} (L.east);
+\draw[qflow] (-0.2,1.0) -- (-0.2,-0.95) -- node[lab,above,text=qred,pos=0.5]{failed} (L.west);
+\draw[flow] (L.east) -- (E1.west);
+\end{tikzpicture}
+\caption{What \code{python run\_pipeline.py} does. The dbt sequence is seed, run, snapshot, run, test because the seller snapshot can only read a model that already exists; the first \code{run} is non-strict on a brand-new warehouse (\dec{D21}). A failed run still leaves an inspectable row.}
+\label{fig:runflow}
+\end{figure}
+
+\subsection*{What the log shows}
+Each run writes \code{logs/run\_<timestamp>.log} and one row to \code{pipeline.run\_log} (columns: run id, start, end, status, cutoff, watermark before and after, rows extracted, loaded and quarantined, message). The final lines of a real run:
+
+\begin{lstlisting}[style=shell,basicstyle=\ttfamily\tiny]
+extract: 2 orders pulled (0 new, 2 re-pulled from the overlap), 0 items
+reconcile: extracted 2, loaded 2, quarantined 0 -> OK
+dbt seed: 1 success | dbt run: 23 success | dbt snapshot: 1 success | dbt run: 23 success
+dbt test: 96 pass, 1 warn
+quarantine: 7 order items currently excluded from fact_order_item
+run_log: wrote 20261207_205956_a4171a (success)
+\end{lstlisting}
+
+\begin{table}[H]
+\centering\tablefont\zebra
+\begin{tabularx}{\linewidth}{@{}L{5.0cm}L{1.3cm}L{1.9cm}R{1.6cm}R{1.4cm}R{1.8cm}Y@{}}
+\rowcolor{lau}\hdr{Run id} & \hdr{Status} & \hdr{Cutoff} & \hdr{Extracted} & \hdr{Loaded} & \hdr{Quarantined} & \hdr{Seconds}\\
+\input{generated/runlog}\\
+\end{tabularx}
+\caption{Every row of \code{pipeline.run\_log}, newest first. From the bottom: a first small slice, a run that \emph{failed} and was still logged (nothing extracted), the full catch-up (211{,}395 raw rows), and then re-runs at the final cutoff that only re-pull the overlap. \emph{Extracted} counts raw rows (orders plus items). \emph{Quarantined} counts items that left the fact table; it reads 0 before 2026-12-03 because real quarantine counting arrived with \dec{D23}.}
+\end{table}
+
+\subsection*{Proof that a re-run changes nothing}
+\code{scripts/prove\_idempotency.py} runs \code{run\_pipeline.py --full}, snapshots every table as a row count plus a hash of its content (ignoring the expected \code{\_loaded\_at}), runs \code{--no-advance} (same cutoff, overlap pulled again), snapshots again and compares. Result: \textbf{\IdemVerdict}, all \IdemTables{} tables identical.
+
+\begin{table}[H]
+\centering\tablefont
+\begin{minipage}[t]{0.495\linewidth}\zebra
+\begin{tabularx}{\linewidth}{@{}L{4.5cm}R{1.2cm}R{1.2cm}Y@{}}
+\rowcolor{lau}\hdr{Table} & \hdr{Run 1} & \hdr{Run 2} & \hdr{Same}\\
+\input{generated/idempotency_a}\\
+\end{tabularx}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.495\linewidth}\zebra
+\begin{tabularx}{\linewidth}{@{}L{4.5cm}R{1.2cm}R{1.2cm}Y@{}}
+\rowcolor{lau}\hdr{Table} & \hdr{Run 1} & \hdr{Run 2} & \hdr{Same}\\
+\input{generated/idempotency_b}\\
+\end{tabularx}
+\end{minipage}
+\caption{Row counts and content equality across two runs, from \code{docs/proof/idempotency\_run.txt}. The proof starts from a fully caught-up warehouse; the cold-start and late-edit paths are covered by pytest instead (below).}
+\end{table}
+
+\subsection*{Scheduling and tests}
+\textbf{Scheduling extension.} \code{.github/workflows/pipeline.yml} runs daily at 05:17 UTC (and on demand), with read-only permissions and a concurrency guard so two runs never overlap. It runs pytest, restores \code{data/warehouse.duckdb} from a cache (the watermark has to survive between runs), runs the pipeline, prints the last \code{run\_log} rows, saves the cache and uploads the logs. After adding the \code{KAGGLE\_API\_TOKEN} secret, a manual run from a cold start finished with status success, cutoff 2016-10-03, 28 rows extracted, 28 loaded, 0 quarantined.
+
+\textbf{Unit tests} (\PytestTotal, \code{pytest}). Thirteen cover the incremental extraction: cutoff and window arithmetic, extracted $=$ loaded, a second run at the same cutoff changes nothing, an overlap re-pull never duplicates, a changed source row inside the overlap is updated, a full load matches the source, the cutoff cannot move backwards. Four cover \code{run\_log}: reconciliation accepts matching counts and rejects a missing row, one row per run, and a failing run writes a \code{failed} row and returns a non-zero exit code.

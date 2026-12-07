@@ -1,0 +1,17 @@
+\section{Limitations and next steps}
+\label{sec:limits}
+\begin{table}[H]
+\centering\tablefont\zebra
+\begin{tabularx}{\linewidth}{@{}L{3.1cm}YY@{}}
+\rowcolor{lau}\hdr{Limitation} & \hdr{Effect on the answer} & \hdr{Next step}\\
+\textbf{Simulated feed} & Olist is a closed 2016--2018 dump, and orders are loaded as complete rows, so an order bought before the cutoff but delivered after it already shows its delivery date \dec{D6, D20}. & Point the same extractor at a real operational database; the watermark logic is unchanged.\\
+\textbf{Seller history is thin} & Every seller has one \code{dim\_seller} version, the tier sees later orders (hindsight), and \PoorSmallPct\% of Poor sellers have under 10 delivered orders. The question ``were late deliveries concentrated among sellers already trending Poor?'' is therefore not answered. & Add a minimum-order rule, compute the tier strictly as of each order, and let scheduled runs accumulate real tier changes.\\
+\textbf{No per-seller view} & The dashboard answers ``which sellers'' by region only; the ranking lives in this report. & Add a seller chart with intervals and a minimum-volume filter.\\
+\textbf{Descriptive statistics} & Items cluster in orders, per-region $p$ are uncorrected, and category, distance and month are not modelled jointly. The month-adjusted odds ratio is an association, not a cause. & An order-level logistic model with region, category and month.\\
+\textbf{Holiday definition} & Only national public holidays on the purchase date (and, thinly, the promised date); a regional holiday flags the date nationwide. Slowdowns during transit are not captured. & Flag holidays inside the delivery window, by state.\\
+\textbf{No retry on API errors} & A transient HTTP error stops the run (it is logged and re-runnable). & Retry with back-off around the three extractors.\\
+\textbf{Known data gaps} & \NoCategory{} products have no category and \Untranslated{} no translation; \DeliveredNoDate{} delivered orders lack a date (warned); \ConflictingCustomers{} customers have conflicting addresses (tie-break) \dec{D15, D16}. & Named, never hidden; revisit if a better source exists.\\
+\textbf{Quarantine lightly exercised} & It catches \QuarOrders{} orders and 0 items because the dump is fairly clean; a noisier feed would test it harder. & Run it against a deliberately corrupted extract.\\
+\end{tabularx}
+\caption{Limitations, their effect on the findings, and what we would do next.}
+\end{table}

@@ -89,8 +89,25 @@ Late rate by region, holiday vs. non-holiday purchase dates:
 │                          plus seeds, snapshots, macros, YAML tests
 ├── dashboard/app.py     the Dash app
 ├── tests/               pytest unit tests
+├── scripts/             idempotency proof, diagrams, report build
 └── docs/                design doc, decision log, worklog, tasks, report, slides
+    ├── report.pdf            the final report (LaTeX source in docs/report/)
+    └── report_appendix.pdf   supplementary detail, not part of the graded report
 ```
+
+## Building the report
+
+The report is LaTeX (`docs/report/`). Every number, table and chart series in it
+is generated from the warehouse by `scripts/report_data.py`, so the text cannot
+drift from the data. With a LaTeX distribution that provides `latexmk` installed:
+
+```bash
+python scripts/build_report.py   # regenerates the numbers, compiles both PDFs,
+                                 # fails if the report exceeds 12 pages
+```
+
+Without a warehouse (`data/` is gitignored) the build uses the committed
+fragments in `docs/report/generated/`, so the PDFs can still be rebuilt.
 
 ## Working together
 

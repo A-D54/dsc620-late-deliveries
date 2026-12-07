@@ -1,0 +1,32 @@
+\section{Contributions and AI assistant disclosure}
+\label{sec:contrib}
+After the shared Milestone 0 work (proposal and source proofs) we split the engineering into two tracks against one written plan \dec{D14}. Both of us can answer for any part of the project.
+
+\begin{table}[H]
+\centering\tablefont\zebra
+\begin{tabularx}{\linewidth}{@{}L{2.2cm}YY@{}}
+\rowcolor{lau}\hdr{Area} & \hdr{Christ Trad} & \hdr{Adam Dandan}\\
+Extraction & Incremental watermark, overlap and cutoff; \code{raw} schema; reconcile & Holidays and FX extractors and DuckDB loaders\\
+Transformation & Staging and silver for orders and items, base \code{dim\_date}, first fact, \code{is\_late} rules & Products, customers, sellers, region seed, FX and holiday models; all fact keys; SCD2 snapshot\\
+Quality and tests & \PytestTotal{} pytest tests; dbt tests on orders and items & Quarantine tables; dbt tests on his own models (\TestsTotal{} dbt tests in all)\\
+Operations & \code{run\_pipeline.py} core, \code{run\_log}, GitHub Actions workflow, idempotency proof for the order path & Snapshot and API steps in the pipeline, proof extended to every table, secret and first cloud run\\
+Dashboard and docs & Chart 1, this LaTeX report and its data script & Charts 2 and 3 with callbacks, both diagrams, Word report draft\\
+Commits & \CommitsChrist{} & \CommitsAdam{}, plus \MergesOwner{} pull-request merges by the repository owner account\\
+\end{tabularx}
+\caption{Contributions. The commit history is the evidence of who did what.}
+\end{table}
+
+\subsection*{AI assistant disclosure}
+\textbf{Disclose.} We used an AI coding assistant, Claude Code (Anthropic), throughout the project. We planned the work together first: the design in \code{CLAUDE.md} and \code{docs/DESIGN.md}, the decision log, and the split into two tracks. Each of us then directed the assistant to implement our own track against that plan. We did not accept its output as it came: we refined it step by step, ran it, checked it against the data and the plan, and pushed back where it fell short. Two examples of what we changed:
+\begin{itemize}
+\item \textbf{Incremental feed (Christ, D20).} The first way of building the simulated feed left the dbt models reading the full operational database, so the watermark limited nothing. We reworked it so a separate extraction step pulls from \code{raw\_operational} with SQL into a new \code{raw} schema, with the watermark, cutoff and overlap stored in the warehouse, and rejected an append-only raw layer, a JSON state file and a cutoff inside dbt.
+\item \textbf{Seller history (Adam, D21).} The dbt snapshot stamped each new version with the wall-clock time of the run, so nearly every order would have fallen back to the unknown seller. We considered a timestamp strategy built from order dates and rejected it because its value does not increase between runs the way dbt needs, then backdated each seller's first version to 1900-01-01 and documented it.
+\end{itemize}
+On the last day the assistant also cross-checked this report against the warehouse and found a wrong test count (97 dbt tests, not 122), an overstated holiday finding, and inaccurate figures for the FX range and the date dimension; we corrected them. This report, including its added analyses (order-level holiday test, seller concentration), was drafted and edited with the assistant and generated from the warehouse by \code{scripts/report\_data.py}.
+
+\textbf{Own it, explain it.} The question, the choice of sources, the design decisions and the reading of the results are ours, and so is responsibility for the code and for every number in this report. Each of us can explain the code in our own track and the other's.
+
+\subsection*{Data and tools}
+\begin{footnotesize}\sffamily
+Olist Brazilian E-Commerce Public Dataset, Kaggle, \code{kaggle.com/datasets/olistbr/brazilian-ecommerce} (CC BY-NC-SA 4.0). Nager.Date public holidays API, \code{date.nager.at}. Frankfurter exchange rates (ECB reference rates), \code{frankfurter.dev}. DuckDB, dbt Core with \code{dbt-duckdb}, Dash and Plotly, pytest, GitHub Actions. Source code and decision log: \code{github.com/A-D54/dsc620-late-deliveries}.
+\end{footnotesize}

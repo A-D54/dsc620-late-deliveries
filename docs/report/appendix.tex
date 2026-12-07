@@ -1,0 +1,118 @@
+% Technical appendix. Supplementary to the 12-page report; not part of the graded report.
+% Build: python scripts/report_data.py && latexmk -pdf appendix.tex   (from docs/report/)
+\documentclass[10pt,a4paper]{article}
+\input{preamble}
+\input{generated/numbers}
+\graphicspath{{../}{../screenshots/}{../assets/}}
+\tikzset{lin/.style={draw=#1!75!black,fill=#1!14,rounded corners=1.5pt,align=center,font=\sffamily\tiny,inner sep=2pt,minimum height=0.55cm}}
+\usepackage{etoolbox}
+\AtBeginEnvironment{longtable}{\tablefont}
+\renewcommand{\thesection}{\Alph{section}}
+\renewcommand{\sectionmark}[1]{\markboth{Appendix \thesection\ #1}{}}
+
+\begin{document}
+\pagestyle{plain}
+
+\noindent
+\begin{minipage}[c]{0.20\linewidth}\includegraphics[width=\linewidth]{lau_logo.png}\end{minipage}\hfill
+\begin{minipage}[c]{0.77\linewidth}
+  {\sffamily\bfseries\Large\color{lau} Technical Appendix\par}
+  {\sffamily\small Late Deliveries in a Brazilian E-Commerce Marketplace\par}
+  {\sffamily\scriptsize\color{mute} Supplement to the final report, DSC 620 Data Engineering. Adam Dandan and Christ Trad.\par}
+\end{minipage}
+\vspace{3pt}{\color{rule}\hrule height 0.8pt}\vspace{4pt}
+
+\begin{tcolorbox}[notebox]
+\small This appendix holds detail that does not fit the page limit of the report: full-size dashboard screenshots, the model lineage, every model's row count, the complete test inventory, the decision log index and the exact environment. It is generated from the same warehouse and the same script (\code{scripts/report\_data.py}) as the report, so its numbers cannot disagree with it.
+\end{tcolorbox}
+\pagestyle{fancy}
+
+\section{The dashboard, full size}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{dashboard_1.png}
+\caption{Chart 1, late rate by purchase month (months under 100 delivered items are only in the table below the chart).}
+\end{figure}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{dashboard_2.png}
+\caption{Chart 2, late rate by product category, sorted by rate or by volume (callback on the radio button).}
+\end{figure}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{dashboard_3.png}
+\caption{Chart 3, late rate by region for holiday and non-holiday purchase dates, by seller or by customer region (callback).}
+\end{figure}
+
+\Needspace{11cm}
+\section{Model lineage}
+\begin{figure}[H]
+\centering
+\input{generated/lineage}
+\caption{Lineage of the dbt project, drawn from \code{target/manifest.json}: \LineageNodes{} nodes and \LineageEdges{} dependencies. Grey nodes are sources; columns are the longest dependency distance from a source. Bronze is the seed, silver-blue the staging and silver models, gold the dimensions, snapshot and fact, red the quarantine tables.}
+\end{figure}
+
+\section{Every model, with its row count}
+\begin{longtable}{@{}L{2.4cm}L{7.2cm}L{2.4cm}R{2.4cm}@{}}
+\rowcolor{lau}\hdr{Schema} & \hdr{Model} & \hdr{Materialization} & \hdr{Rows}\\\endhead
+\zebra
+\input{generated/model_rows}\\
+\end{longtable}
+
+\section{Customer region: holiday against normal days}
+The main report shows the holiday split by seller region; this is the same split by the \emph{customer's} region, items on normal days against items bought on a Brazilian public holiday.
+\begin{table}[H]
+\centering\tablefont\zebra
+\begin{tabularx}{\linewidth}{@{}L{2.4cm}R{1.8cm}R{3.6cm}R{1.8cm}R{3.6cm}Y@{}}
+\rowcolor{lau}\hdr{Customer region} & \hdr{Items, normal day} & \hdr{Late \% [95\% interval]} & \hdr{Items, holiday} & \hdr{Late \% [95\% interval]} & \hdr{$p$}\\
+\input{generated/region_customer}\\
+\end{tabularx}
+\par\vspace{2pt}\caveat{$\dagger$ fewer than 100 holiday items. Uncorrected two-proportion $p$ per row, items treated as independent; descriptive only.}
+\caption{Holiday split by customer region.}
+\end{table}
+
+\section{All \TestsTotal{} dbt tests}
+\begin{longtable}{@{}L{1.6cm}L{5.6cm}L{2.7cm}L{4.6cm}L{1.3cm}@{}}
+\rowcolor{lau}\hdr{Layer} & \hdr{Model} & \hdr{Test} & \hdr{Column} & \hdr{Severity}\\\endhead
+\zebra
+\input{generated/tests_full}\\
+\end{longtable}
+
+\section{All \PytestTotal{} pytest tests}
+\begin{longtable}{@{}L{5.3cm}L{10.4cm}@{}}
+\rowcolor{lau}\hdr{File} & \hdr{Test}\\\endhead
+\zebra
+\input{generated/pytests}\\
+\end{longtable}
+
+\section{Decision log index}
+Every design decision is a dated entry in \code{docs/decisions.md} with context, decision, rationale, rejected alternatives and consequences. Several of the earliest entries (D1 to D6, D8, D9) were logged with the month only; the rest carry the day.
+\begin{longtable}{@{}L{1.0cm}L{12.3cm}L{2.4cm}@{}}
+\rowcolor{lau}\hdr{ID} & \hdr{Title} & \hdr{Date}\\\endhead
+\zebra
+\input{generated/decisions}\\
+\end{longtable}
+
+\section{Environment and reproduction}
+\begin{table}[H]
+\centering\tablefont\zebra
+\begin{tabular}{@{}L{3.2cm}L{2.6cm}L{3.2cm}L{2.6cm}@{}}
+\rowcolor{lau}\hdr{Component} & \hdr{Version} & \hdr{Component} & \hdr{Version}\\
+Python & \VerPython & pandas & \VerPandas\\
+dbt-core & \VerDbtCore & Dash & \VerDash\\
+dbt-duckdb & \VerDbtDuckdb & Plotly & \VerPlotly\\
+DuckDB & \VerDuckdb & requests & \VerRequests\\
+pytest & \VerPytest & & \\
+\end{tabular}
+\caption{Versions the numbers in this report were produced with. \code{requirements.txt} should pin these.}
+\end{table}
+
+\begin{lstlisting}[style=shell]
+python run_pipeline.py                  # one command: extract, transform, test, load
+python run_pipeline.py --no-advance     # same cutoff again; changes nothing
+python scripts/prove_idempotency.py     # two runs, every table compared by count and hash
+python scripts/report_data.py           # regenerate every number and table of the report
+latexmk -pdf report.tex appendix.tex    # (from docs/report/) rebuild both documents
+\end{lstlisting}
+
+\end{document}

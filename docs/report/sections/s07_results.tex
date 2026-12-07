@@ -1,0 +1,99 @@
+\section{Results}
+\label{sec:results}
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.325\linewidth}\includegraphics[width=\linewidth]{dashboard_1.png}\caption{Late rate by month}\end{subfigure}\hfill
+\begin{subfigure}{0.325\linewidth}\includegraphics[width=\linewidth]{dashboard_2.png}\caption{By category, sortable (callback)}\end{subfigure}\hfill
+\begin{subfigure}{0.325\linewidth}\includegraphics[width=\linewidth]{dashboard_3.png}\caption{By region and holiday (callback)}\end{subfigure}
+\caption{The Dash application, three charts and two callbacks, reading only the gold schema (\code{python dashboard/app.py}). Full-size screenshots are in the appendix and in \code{docs/screenshots/}. The figures below redraw the same data in vector form, with confidence intervals.}
+\end{figure}
+
+Of \Delivered{} delivered items, \Late{} were late: \textbf{\LateRate\%} (95\% Wilson interval \LateRateLo--\LateRateHi\%). A late item arrived a median of \MedianDaysLate{} days after the promised date (mean \MeanDaysLate{}).
+
+\subsection{Over time}
+\begin{figure}[H]
+\centering
+\input{generated/monthly}
+\input{generated/holiday_overlay}
+\begin{tikzpicture}
+\begin{axis}[report,height=4.8cm,ymin=0,ymax=21,xmin=-0.5,xmax=\MonthLast.5,unbounded coords=jump,
+  xtick={0,...,\MonthLast},xticklabels/.expanded=\MonthLabels,x tick label style={rotate=90,anchor=east,font=\sffamily\tiny},
+  ylabel={late rate (\%)},ytick={0,5,10,15,20},legend pos=north west,legend columns=2]
+\addplot[chartblue,mark=*,mark size=1.4pt] coordinates {\MonthCoords};
+\addlegendentry{all purchases in the month}
+\addplot[chartorange,only marks,mark=square*,mark size=1.6pt,error bars/.cd,y dir=both,y explicit,error bar style={line width=0.5pt}] coordinates {\HolOverlay};
+\addlegendentry{holiday purchase dates (95\% interval, $\ge30$ items)}
+\end{axis}
+\end{tikzpicture}
+\caption{Late rate by purchase month. Lateness stays between \PreSpikeMin\% and \PreSpikeMax\% until 2017-10, then spikes in 2017-11 and 2018-02/03 (\WorstMonthRate\% in \WorstMonth, \WorstMonthN{} items) before falling back. Those months also have the highest volumes, but 2018-01 had similar volume (\JanItems{} items) at \JanRate\%, so volume alone does not explain them; we did not investigate further. \MonthsHidden{} months with fewer than 100 delivered items are not plotted.}
+\label{fig:monthly}
+\end{figure}
+
+\subsection{Categories}
+``Causes the most'' and ``runs latest'' are different questions. By volume, \code{\CatCountTop} contributes \CatCountTopShare\% of all late items yet its own rate (\CatCountTopRate\%) is near the median category (\MedianCatRate\%): it is large, not bad. The eight largest contributors hold \TopEightCatShare\% of late items. By rate, the worst categories are small, so their intervals are wide.
+
+\begin{table}[H]
+\centering\tablefont\zebra
+\begin{tabularx}{\linewidth}{@{}L{5.2cm}R{1.4cm}R{1.2cm}R{1.2cm}R{2.4cm}Y@{}}
+\rowcolor{lau}\hdr{Category (\CategoriesShown{} of \CategoriesTotal{} have $\ge30$ items)} & \hdr{Items} & \hdr{Late} & \hdr{Rate \%} & \hdr{95\% interval} & \hdr{Share of late \%}\\
+\textbf{Causes the most:} top 8 by late items & & & & &\\
+\input{generated/cat_by_count}\\
+\textbf{Runs latest:} top 6 by late rate & & & & &\\
+\input{generated/cat_by_rate}\\
+\end{tabularx}
+\caption{Categories. The last column is filled for the volume ranking only.}
+\end{table}
+
+\subsection{Regions}
+Destination matters more than origin: seller regions with real volume span \SellRegLow{} to \SellRegHigh\% late, customer regions \CustLowRate{} to \CustTopRate\%. \SameRegionShare\% of items ship within one macro-region; they are late \SameRegionRate\% of the time and take \SameRegionDays{} days, against \CrossRegionRate\% and \CrossRegionDays{} days when the seller and customer regions differ.
+
+\begin{table}[H]
+\centering\tablefont\zebra
+\begin{tabularx}{\linewidth}{@{}L{2.4cm}R{1.8cm}R{3.6cm}R{1.8cm}R{3.6cm}Y@{}}
+\rowcolor{lau}\hdr{Seller region} & \hdr{Items, normal day} & \hdr{Late \% [95\% interval]} & \hdr{Items, holiday} & \hdr{Late \% [95\% interval]} & \hdr{$p$}\\
+\input{generated/region_seller}\\
+\end{tabularx}
+\par\vspace{2pt}\caveat{$\dagger$ fewer than 100 holiday items: read as descriptive only. $p$: two-proportion test per row, uncorrected; items of one order are not independent, so these $p$ are optimistic. The order-level test is in the box below.}
+\vspace{4pt}
+
+\begin{tabularx}{\linewidth}{@{}L{2.4cm}R{1.8cm}R{1.5cm}R{3.6cm}Y@{}}
+\rowcolor{lau}\hdr{Customer region} & \hdr{Items} & \hdr{Late} & \hdr{Late \% [95\% interval]} & \hdr{Mean delivery days}\\
+\input{generated/region_cust_overall}\\
+\end{tabularx}
+\caption{Late rate by seller region and holiday (top) and by customer region (bottom). The Northeast pays twice the late rate and waits \CustTopDays{} days; the holiday split by customer region is in the appendix.}
+\end{table}
+
+\subsection{Sellers}
+Lateness is not concentrated in a few bad sellers. Of \SellersDelivered{} sellers with a delivered item, \SellersNoLate{} had no late item at all. The ten sellers with the most late items hold only \TopSellersTen\% of all late items (the largest, \TopSellerRate\% late, holds \TopSellerShare\%); the top 100 hold \TopSellersHundred\%. The top 5\% of sellers (\TopFivePctSellers) hold \TopFivePctShare\% of late items but also \TopFivePctItemShare\% of volume, a modest excess. All ten are in \TopTenState, simply the biggest sellers.
+
+\begin{table}[H]
+\centering\tablefont\zebra
+\begin{minipage}[t]{0.58\linewidth}\centering
+\begin{tabularx}{\linewidth}{@{}C{0.5cm}L{1.5cm}C{0.8cm}R{1.0cm}R{0.8cm}R{2.3cm}Y@{}}
+\rowcolor{lau}\hdr{\#} & \hdr{Seller} & \hdr{State} & \hdr{Items} & \hdr{Late} & \hdr{Rate \% [95\%]} & \hdr{Share \%}\\
+\input{generated/sellers_top}\\
+\end{tabularx}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.40\linewidth}\centering
+\begin{tabularx}{\linewidth}{@{}L{1.3cm}R{1.0cm}R{1.0cm}R{0.8cm}Y@{}}
+\rowcolor{lau}\hdr{Tier} & \hdr{Sellers} & \hdr{Items} & \hdr{Late \%} & \hdr{Share \%}\\
+\input{generated/tiers_short}\\
+\end{tabularx}
+\end{minipage}
+\caption{Left: the ten sellers with the most late items (ids truncated, public pseudonyms). Right: late items by current tier. The tier is derived from the late rate, so Poor sellers being late is true by construction; they are \PoorSellerShare\% of sellers, \PoorItemShare\% of items and \PoorLateShare\% of late items.}
+\end{table}
+
+\subsection{Do public holidays make it worse?}
+\begin{tcolorbox}[notebox]
+\small
+\textbf{Design.} Unit: one order (so multi-item orders count once). Holiday: purchased on a Brazilian public holiday (\DimDateHoliday{} of \DimDateDays{} days). Descriptive only; this is an association, not a causal estimate.\\
+\textbf{Unadjusted.} Holiday \HolRate\% (\HolLate{} of \HolOrders{} orders, 95\% interval \HolLo--\HolHi\%) against \NormRate\% (\NormLate{} of \NormOrders{}); $p=\HolP$, no significant difference.\\
+\textbf{Adjusted for month.} Lateness varies from \BestMonthRate\% to \WorstMonthRate\% by month, and holidays are spread unevenly over months. A Mantel--Haenszel analysis over \CmhStrata{} monthly strata gives an odds ratio of \textbf{\CmhOR} for a holiday purchase (Cochran--Mantel--Haenszel $\chi^2=\CmhStat$, $p$\,\CmhP): within the same month, holiday orders are \emph{less} likely to be late.\\
+\textbf{Robustness.} When the \emph{promised} date falls on a holiday (\EstHolOrders{} orders), \EstHolRate\% are late against \EstNormRate\% ($p=\EstHolP$): too few to conclude.
+\end{tcolorbox}
+Where there is volume the regional rows point the same way or tie (Southeast lower on holidays, South equal); the two small regions are too thin to read. Why holiday orders do better is untested; one candidate is that promised dates already carry slack around known holidays, which we cannot check from this data.
+
+\begin{tcolorbox}[keybox,title={The answer}]
+\small
+\textbf{Categories:} no large category stands out as late; the biggest contributors are simply the biggest categories (\code{\CatCountTop}, \CatCountTopShare\% of late items), and the highest rates sit on small categories (\CatTopName, \CatTopRate\% on \CatTopN{} items). \textbf{Sellers:} lateness is broad, not concentrated: no single seller holds more than \TopSellerShare\% of late items. \textbf{Regions:} destination dominates; the \CustTopRegion{} is late \CustTopRate\% of the time, \CustTopRatio$\times$ the \CustLowRegion. \textbf{Holidays:} no, they do not make it worse.
+\end{tcolorbox}

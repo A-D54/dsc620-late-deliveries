@@ -303,7 +303,10 @@ dsc620-late-deliveries/
 │   ├── decisions.md          # dated decision log (ADR-style)
 │   ├── worklog.md            # end-of-session handoff notes
 │   ├── architecture.png      # sources -> raw -> staging -> warehouse -> dashboard
-│   └── schema.png            # star schema diagram
+│   ├── schema.png            # star schema diagram
+│   ├── report/               # LaTeX source of the report and appendix (+ generated/ fragments)
+│   ├── report.pdf            # the report (<= 12 pages), built by scripts/build_report.py
+│   └── report_appendix.pdf   # supplementary detail, not part of the graded report
 └── logs/
 ```
 

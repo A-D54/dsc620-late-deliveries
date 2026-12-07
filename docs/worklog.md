@@ -660,3 +660,44 @@ record.
 
 Open: slides and rehearsal (planned for the end, together), and the `v1.0` tag
 (held until the slides are done).
+
+## 2026-12-07 (night), update by Christ: LaTeX report and appendix
+
+Rebuilt the report in LaTeX because the assignment asks for a PDF of 8 to 12 pages
+in a fixed section order (ours had Data model and Results in the wrong places).
+
+What is in the repo now:
+- `docs/report/` holds `report.tex`, `appendix.tex`, a shared `preamble.tex`, ten
+  section files and `generated/`. `python scripts/build_report.py` regenerates the
+  numbers, compiles both documents, fails over 12 pages and copies the PDFs to
+  `docs/report.pdf` (11 pages) and `docs/report_appendix.pdf` (6 pages).
+- `scripts/report_data.py` queries the warehouse, the dbt manifest, `decisions.md`,
+  the idempotency proof and git, and writes every figure, table and chart series
+  the report uses, with assertions: the row flow must reconcile (112,650 - 7 =
+  112,643) and the ten-step join chain must reproduce the fact table exactly.
+- Diagrams are TikZ (architecture, incremental run, run flow, star schema, row
+  flow, dbt lineage drawn from the manifest); charts are pgfplots.
+- New analyses added to Results, all from the warehouse: order-level holiday test
+  (6.22% vs 6.79%, p=0.241), Mantel-Haenszel over 15 monthly strata (odds ratio
+  0.75, p<0.001, so holiday purchases are if anything less likely to be late),
+  categories by volume as well as by rate, seller concentration (top 5% of sellers
+  hold 59% of late items on 49% of volume), customer-region and same-region
+  versus cross-region lateness.
+- Re-ran `scripts/prove_idempotency.py`: IDEMPOTENT, all 19 tables identical;
+  `docs/proof/idempotency_run.txt` updated.
+
+Things found while building, worth knowing:
+- Every seller has exactly one `dim_seller` version, so the SCD2 history has not
+  recorded a tier change yet; the tier also sees later orders (hindsight) and 88%
+  of Poor sellers have under 10 delivered orders. The report says so in sections 6
+  and 9 instead of claiming more.
+- Table fragments `\input` into a tabular must leave the last row open (the caller
+  adds `\`), otherwise LaTeX draws a phantom shaded row. `write()` in
+  `report_data.py` does this.
+- `requirements.txt` is unpinned, the assignment wants versions. Not changed here.
+- `decisions.md` D1 to D6, D8 and D9 still carry only the month as date.
+- The GitHub Actions cold-start figures in the report (cutoff 2016-10-03, 28/28/0)
+  come from Adam's worklog and cannot be re-run locally.
+
+Open: slides and rehearsal (planned together), pinning `requirements.txt`, deciding
+what to do with the old Word report, the `v1.0` tag.

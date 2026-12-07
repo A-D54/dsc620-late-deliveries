@@ -1,0 +1,10 @@
+1 & Order items, minus quarantined items & -- & 112{,}650 & 112{,}650 & 0 & anti-join, rows can only drop \\
+2 & $\bowtie$ silver orders, minus quarantined orders (inner) & order\_id & 112{,}650 & 112{,}643 & $-$7 & drops the 7 items of quarantined orders \\
+3 & $\bowtie$ customers, to get customer\_unique\_id (left) & customer\_id & 112{,}643 & 112{,}643 & 0 & right key unique \\
+4 & $\bowtie$ dim\_date on purchase date (left) & full\_date & 112{,}643 & 112{,}643 & 0 & right key unique \\
+5 & $\bowtie$ dim\_date on estimated date (left) & full\_date & 112{,}643 & 112{,}643 & 0 & right key unique \\
+6 & $\bowtie$ dim\_date on delivered date (left) & full\_date & 112{,}643 & 112{,}643 & 0 & right key unique \\
+7 & $\bowtie$ dim\_product (left) & product\_id & 112{,}643 & 112{,}643 & 0 & right key unique \\
+8 & $\bowtie$ dim\_customer (left) & customer\_unique\_id & 112{,}643 & 112{,}643 & 0 & right key unique \\
+9 & $\bowtie$ dim\_seller, point in time (left) & seller\_id + validity range & 112{,}643 & 112{,}643 & 0 & versions do not overlap \\
+10 & $\bowtie$ silver\_fx\_rates, as of purchase date (left) & rate\_date & 112{,}643 & 112{,}643 & 0 & right key unique %

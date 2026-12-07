@@ -23,6 +23,17 @@ dbt/dbt_packages/
 dbt/logs/
 dbt/.user.yml
 
+# LaTeX build output (the finished PDFs are copied to docs/report.pdf and docs/report_appendix.pdf)
+docs/report/*.aux
+docs/report/*.log
+docs/report/*.fls
+docs/report/*.fdb_latexmk
+docs/report/*.out
+docs/report/*.toc
+docs/report/*.synctex.gz
+docs/report/*.pdf
+docs/report/generated/numbers.json
+
 # OS
 .DS_Store
 Thumbs.db

@@ -1,0 +1,127 @@
+% Shared preamble for report.tex and appendix.tex.
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{newtxtext}
+\usepackage[scaled=0.92]{helvet}
+\usepackage[scaled=0.88]{inconsolata}
+\usepackage{microtype}
+\usepackage[a4paper,top=1.9cm,bottom=1.9cm,left=1.9cm,right=1.9cm,headheight=14pt,footskip=0.9cm]{geometry}
+\usepackage[table,dvipsnames]{xcolor}
+\usepackage{booktabs,tabularx,array,makecell,multirow,longtable}
+\usepackage{graphicx,caption,subcaption}
+\usepackage{enumitem,fancyhdr,titlesec}
+\usepackage{amssymb,pifont,float,needspace}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.misc,fit,backgrounds,calc,decorations.pathreplacing,matrix,patterns}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepgfplotslibrary{groupplots}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage[colorlinks=true,linkcolor=lau,urlcolor=lau,citecolor=lau,bookmarksnumbered=true,pdfauthor={Adam Dandan, Christ Trad},pdftitle={Late Deliveries in a Brazilian E-Commerce Marketplace}]{hyperref}
+
+% ------------------------------------------------------------------ colours
+\definecolor{lau}{HTML}{005A3C}
+\definecolor{lausoft}{HTML}{E6F0EB}
+\definecolor{ink}{HTML}{1B1B1B}
+\definecolor{mute}{HTML}{5C5C5C}
+\definecolor{rule}{HTML}{C9D6D0}
+\definecolor{bronze}{HTML}{B07A4F}
+\definecolor{silverc}{HTML}{7F8C99}
+\definecolor{goldc}{HTML}{C9A227}
+\definecolor{qred}{HTML}{B03A2E}
+\definecolor{chartblue}{HTML}{2A78D6}
+\definecolor{chartorange}{HTML}{D6762A}
+\definecolor{zebra}{HTML}{F3F7F5}
+
+% ------------------------------------------------------------------- layout
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3.2pt plus 1pt}
+\linespread{1.02}
+\setlist{nosep,leftmargin=1.2em,topsep=2pt}
+\setlist[itemize]{label=\textcolor{lau}{\textbullet}}
+\captionsetup{font={small,sf},labelfont={bf,color=lau},labelsep=period,skip=4pt}
+\captionsetup[subfigure]{font={scriptsize,sf},labelfont={bf},skip=2pt}
+
+\titleformat{\section}{\sffamily\large\bfseries\color{lau}}{\thesection}{0.6em}{}[\vspace{-0.1em}{\color{rule}\titlerule[0.6pt]}]
+\titleformat{\subsection}{\sffamily\normalsize\bfseries\color{ink}}{\thesubsection}{0.5em}{}
+\titleformat{\subsubsection}{\sffamily\small\bfseries\color{mute}}{}{0pt}{}
+\titlespacing*{\section}{0pt}{9pt}{4pt}
+\titlespacing*{\subsection}{0pt}{6pt}{2pt}
+\titlespacing*{\subsubsection}{0pt}{4pt}{1pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{rule}\leaders\hrule height \headrulewidth\hfill}}
+\fancyhead[L]{\sffamily\scriptsize\color{mute} DSC 620 Data Engineering \textbar\ Late deliveries pipeline}
+\fancyhead[R]{\sffamily\scriptsize\color{mute}\leftmark}
+\fancyfoot[C]{\sffamily\scriptsize\color{mute}\thepage}
+\renewcommand{\sectionmark}[1]{\markboth{\thesection\ #1}{}}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\sffamily\scriptsize\color{mute}\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+% ------------------------------------------------------------------- tables
+\renewcommand{\arraystretch}{1.14}
+\newcommand{\tablefont}{\footnotesize\sffamily}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\hdr}[1]{\textbf{\color{white}#1}}
+\newcommand{\tablehead}[1]{\rowcolor{lau}#1}
+\newcommand{\zebra}{\rowcolors{2}{zebra}{white}}
+\setlength{\tabcolsep}{4pt}
+\floatplacement{figure}{H}
+\floatplacement{table}{H}
+
+% ------------------------------------------------------------ small helpers
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\dec}[1]{\textsf{\scriptsize\color{lau}[#1]}}
+\newcommand{\ok}{\textcolor{lau}{\ding{51}}}
+\newcommand{\caveat}[1]{{\color{mute}\footnotesize #1}}
+
+% --------------------------------------------------------------- call-outs
+\tcbset{
+  keybox/.style={enhanced,breakable,colback=lausoft,colframe=lau,boxrule=0pt,leftrule=2.6pt,arc=0pt,
+    left=7pt,right=7pt,top=4pt,bottom=4pt,fonttitle=\sffamily\bfseries\small,coltitle=lau,
+    attach boxed title to top left={yshift=-2mm},boxed title style={colback=lausoft,boxrule=0pt,top=0pt,bottom=0pt}},
+  notebox/.style={enhanced,breakable,colback=white,colframe=rule,boxrule=0.5pt,arc=2pt,
+    left=6pt,right=6pt,top=3pt,bottom=3pt,fontupper=\small},
+  warnbox/.style={enhanced,breakable,colback=qred!6,colframe=qred,boxrule=0pt,leftrule=2.6pt,arc=0pt,
+    left=7pt,right=7pt,top=3pt,bottom=3pt,fontupper=\small},
+}
+
+% ------------------------------------------------------------------ listings
+\lstdefinestyle{sql}{language=SQL,basicstyle=\ttfamily\scriptsize,keywordstyle=\color{lau}\bfseries,
+  commentstyle=\color{mute}\itshape,stringstyle=\color{bronze},showstringspaces=false,
+  frame=single,rulecolor=\color{rule},backgroundcolor=\color{zebra},xleftmargin=2pt,xrightmargin=2pt,
+  framesep=3pt,aboveskip=3pt,belowskip=3pt,columns=fullflexible,keepspaces=true,
+  morekeywords={qualify,over,partition,date_diff,any_value,filter,snapshot},escapeinside={(*@}{@*)}}
+\lstdefinestyle{shell}{basicstyle=\ttfamily\scriptsize,frame=single,rulecolor=\color{rule},
+  backgroundcolor=\color{zebra},showstringspaces=false,framesep=3pt,aboveskip=3pt,belowskip=3pt,
+  columns=fullflexible,keepspaces=true,breaklines=true,postbreak=\mbox{\textcolor{lau}{$\hookrightarrow$}\space}}
+
+% -------------------------------------------------------------------- TikZ
+\tikzset{
+  >={Stealth[length=2mm]},
+  every node/.style={font=\sffamily\scriptsize},
+  src/.style={draw=lau,fill=white,thick,rounded corners=2pt,align=center,inner sep=3pt,minimum height=8mm},
+  box/.style={draw=#1!75!black,fill=#1!12,thick,rounded corners=2pt,align=center,inner sep=3pt},
+  box/.default=lau,
+  proc/.style={draw=lau,fill=lausoft,thick,rounded corners=2pt,align=center,inner sep=3pt,minimum height=7mm},
+  decide/.style={draw=goldc!80!black,fill=goldc!15,thick,diamond,aspect=2.4,align=center,inner sep=1pt},
+  term/.style={draw=lau,fill=lau,text=white,thick,rounded corners=6pt,align=center,inner sep=3pt,minimum height=6mm},
+  bad/.style={draw=qred,fill=qred!8,thick,rounded corners=2pt,align=center,inner sep=3pt},
+  flow/.style={->,thick,draw=ink!70},
+  dflow/.style={->,thick,dashed,draw=ink!55},
+  qflow/.style={->,thick,draw=qred},
+  lab/.style={font=\sffamily\tiny,text=mute,inner sep=1pt},
+  tag/.style={font=\sffamily\tiny\bfseries,text=white,fill=#1,rounded corners=1.5pt,inner sep=1.8pt},
+}
+
+\pgfplotsset{
+  report/.style={width=\linewidth,height=5.2cm,tick label style={font=\sffamily\tiny},
+    label style={font=\sffamily\scriptsize},legend style={font=\sffamily\tiny,draw=none,fill=white,fill opacity=0.85,text opacity=1},
+    grid=major,grid style={draw=rule!70,line width=0.3pt},axis line style={draw=mute},tick style={draw=mute},
+    every axis plot/.append style={line width=0.9pt}},
+}
