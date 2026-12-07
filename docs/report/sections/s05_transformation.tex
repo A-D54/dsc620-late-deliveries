@@ -60,7 +60,7 @@ singular SQL & \TestsSingular & unique fact key, fact row count, quarantine excl
 \midrule
 \textbf{Total} & \textbf{\TestsTotal} & \multicolumn{2}{l}{\TestsStaging{} on staging, \TestsSilver{} on silver, \TestsGold{} on gold, \TestsQuality{} on quarantine tables}\\
 \end{tabularx}
-\caption{The \TestsTotal{} dbt tests. \TestsStop{} are stop-severity and fail the run (0 failures today); \TestsWarn{} is a warning. Beside them, \PytestTotal{} pytest tests cover the extraction maths, the reconciliation check and the failure path of \code{run\_pipeline.py}.}
+\caption{The \TestsTotal{} dbt tests. \TestsStop{} are stop-severity and fail the run (0 failures today); \TestsWarn{} is a warning. Beside them, \PytestTotal{} pytest tests cover the extraction maths, the reconciliation check, the failure path of \code{run\_pipeline.py} and the dashboard's category ordering.}
 \end{table}
 
 \begin{description}[leftmargin=0.4em,itemsep=1pt,font=\sffamily\bfseries\small\color{lau}]

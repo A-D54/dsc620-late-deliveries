@@ -29,7 +29,9 @@ SERIES_2 = "#d6762a"
 FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif'
 
 MIN_ITEMS_PER_MONTH = 100  # the first and last months have a handful of items, which would plot as 0% or 100%
-MIN_ITEMS_PER_CATEGORY = 30  # same idea: a category with a handful of items is noise, not signal
+MIN_ITEMS_PER_CATEGORY = (
+    30  # same idea: a category with a handful of items is noise, not signal
+)
 MIN_ITEMS_PER_REGION = 30
 
 LATE_RATE_BY_MONTH_SQL = """
@@ -108,7 +110,10 @@ def aggregate_region_holiday(df: pd.DataFrame, region_col: str) -> pd.DataFrame:
     )
     grouped["late_rate"] = grouped["late_items"] / grouped["delivered_items"]
     kept_regions = (
-        grouped.groupby(region_col)["delivered_items"].sum().loc[lambda s: s >= MIN_ITEMS_PER_REGION].index
+        grouped.groupby(region_col)["delivered_items"]
+        .sum()
+        .loc[lambda s: s >= MIN_ITEMS_PER_REGION]
+        .index
     )
     return grouped[grouped[region_col].isin(kept_regions)]
 
@@ -159,8 +164,7 @@ def late_rate_figure(df: pd.DataFrame) -> go.Figure:
 
 
 def category_figure(df: pd.DataFrame, sort_by: str) -> go.Figure:
-    ascending = sort_by != "late_rate"
-    ordered = df.sort_values(sort_by, ascending=ascending).tail(15)
+    ordered = df.sort_values(sort_by).tail(15)
     fig = go.Figure(
         go.Bar(
             x=ordered["late_rate"],
@@ -197,7 +201,10 @@ def category_figure(df: pd.DataFrame, sort_by: str) -> go.Figure:
 
 def region_holiday_figure(df: pd.DataFrame, region_col: str) -> go.Figure:
     ordered = (
-        df.groupby(region_col)["delivered_items"].sum().sort_values(ascending=False).index
+        df.groupby(region_col)["delivered_items"]
+        .sum()
+        .sort_values(ascending=False)
+        .index
     )
     non_holiday = df[~df["is_brazil_holiday"]].set_index(region_col).reindex(ordered)
     holiday = df[df["is_brazil_holiday"]].set_index(region_col).reindex(ordered)
@@ -270,7 +277,9 @@ def monthly_table(df: pd.DataFrame) -> html.Table:
 def section(title: str, body: str, children: list) -> html.Div:
     return html.Div(
         [
-            html.H2(title, style={"color": INK, "fontSize": "17px", "margin": "0 0 4px"}),
+            html.H2(
+                title, style={"color": INK, "fontSize": "17px", "margin": "0 0 4px"}
+            ),
             html.P(body, style={"color": INK_SECONDARY, "margin": "0 0 16px"}),
             *children,
         ],
@@ -303,7 +312,9 @@ def build_layout() -> html.Div:
                     dcc.Graph(
                         id="late-rate-by-month",
                         figure=late_rate_figure(
-                            monthly_df[monthly_df["delivered_items"] >= MIN_ITEMS_PER_MONTH]
+                            monthly_df[
+                                monthly_df["delivered_items"] >= MIN_ITEMS_PER_MONTH
+                            ]
                         ),
                         config={"displayModeBar": False},
                     ),
@@ -322,7 +333,10 @@ def build_layout() -> html.Div:
                         id="category-sort",
                         options=[
                             {"label": "Highest late rate", "value": "late_rate"},
-                            {"label": "Most delivered items", "value": "delivered_items"},
+                            {
+                                "label": "Most delivered items",
+                                "value": "delivered_items",
+                            },
                         ],
                         value="late_rate",
                         inline=True,
@@ -338,7 +352,7 @@ def build_layout() -> html.Div:
             section(
                 "Late rate by region, holiday vs. non-holiday purchase dates",
                 f"Regions with fewer than {MIN_ITEMS_PER_REGION} delivered items are "
-                "left out. \"Holiday\" means the purchase date fell on a Brazilian "
+                'left out. "Holiday" means the purchase date fell on a Brazilian '
                 "public holiday (Nager.Date).",
                 [
                     dcc.RadioItems(

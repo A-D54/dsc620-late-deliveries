@@ -701,3 +701,22 @@ Things found while building, worth knowing:
 
 Open: slides and rehearsal (planned together), pinning `requirements.txt`, deciding
 what to do with the old Word report, the `v1.0` tag.
+
+## 2026-12-08, update by Christ: review pass on the report and a dashboard bug
+
+Tagged `v1.0` on the pinned-requirements and report commits, then reviewed the
+rendered PDF page by page.
+
+- **Dashboard bug fixed.** `category_figure` in `dashboard/app.py` sorted descending and
+  then took `.tail(15)` for "Highest late rate", so it showed the 15 LOWEST rates
+  (max about 5%, with 0% categories on top). The volume mode was right. Fixed to
+  sort ascending and take the tail in both modes; added `tests/test_dashboard.py`
+  (2 tests, 19 pytest in all); retook `docs/screenshots/dashboard_2.png` from the
+  real chart code. The report's tables and vector charts always came from the
+  warehouse and were right; only the dashboard and its screenshot were wrong.
+- **Report layout.** Split the regions table in two so each fits its page (it left a
+  quarter page blank), top-aligned the seller and tier tables side by side, kept the
+  section 10 heading with its table, added the dashboard fix to the AI disclosure
+  and the unit-test paragraph. Still 11 pages, appendix 6.
+- The `v1.0` tag points at the commit BEFORE these fixes. Move it once Adam has
+  looked, or leave it and tag `v1.0.1`.

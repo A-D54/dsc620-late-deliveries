@@ -53,14 +53,16 @@ Destination matters more than origin: seller regions with real volume span \Sell
 \rowcolor{lau}\hdr{Seller region} & \hdr{Items, normal day} & \hdr{Late \% [95\% interval]} & \hdr{Items, holiday} & \hdr{Late \% [95\% interval]} & \hdr{$p$}\\
 \input{generated/region_seller}\\
 \end{tabularx}
-\par\vspace{2pt}\caveat{$\dagger$ fewer than 100 holiday items: read as descriptive only. $p$: two-proportion test per row, uncorrected; items of one order are not independent, so these $p$ are optimistic. The order-level test is in the box below.}
-\vspace{4pt}
+\caption{Late rate by seller region, normal days against holidays. $\dagger$: fewer than 100 holiday items, read as descriptive only. $p$: two-proportion test per row, uncorrected; items of one order are not independent, so these $p$ are optimistic. The order-level test is in the box below.}
+\end{table}
 
+\begin{table}[H]
+\centering\tablefont\zebra
 \begin{tabularx}{\linewidth}{@{}L{2.4cm}R{1.8cm}R{1.5cm}R{3.6cm}Y@{}}
 \rowcolor{lau}\hdr{Customer region} & \hdr{Items} & \hdr{Late} & \hdr{Late \% [95\% interval]} & \hdr{Mean delivery days}\\
 \input{generated/region_cust_overall}\\
 \end{tabularx}
-\caption{Late rate by seller region and holiday (top) and by customer region (bottom). The Northeast pays twice the late rate and waits \CustTopDays{} days; the holiday split by customer region is in the appendix.}
+\caption{Late rate and mean delivery time by customer region. The Northeast pays twice the late rate and waits \CustTopDays{} days; the holiday split by customer region is in the appendix.}
 \end{table}
 
 \subsection{Sellers}
@@ -68,13 +70,13 @@ Lateness is not concentrated in a few bad sellers. Of \SellersDelivered{} seller
 
 \begin{table}[H]
 \centering\tablefont\zebra
-\begin{minipage}[t]{0.58\linewidth}\centering
+\begin{minipage}[t]{0.58\linewidth}\vspace{0pt}\centering
 \begin{tabularx}{\linewidth}{@{}C{0.5cm}L{1.5cm}C{0.8cm}R{1.0cm}R{0.8cm}R{2.3cm}Y@{}}
 \rowcolor{lau}\hdr{\#} & \hdr{Seller} & \hdr{State} & \hdr{Items} & \hdr{Late} & \hdr{Rate \% [95\%]} & \hdr{Share \%}\\
 \input{generated/sellers_top}\\
 \end{tabularx}
 \end{minipage}\hfill
-\begin{minipage}[t]{0.40\linewidth}\centering
+\begin{minipage}[t]{0.40\linewidth}\vspace{0pt}\centering
 \begin{tabularx}{\linewidth}{@{}L{1.3cm}R{1.0cm}R{1.0cm}R{0.8cm}Y@{}}
 \rowcolor{lau}\hdr{Tier} & \hdr{Sellers} & \hdr{Items} & \hdr{Late \%} & \hdr{Share \%}\\
 \input{generated/tiers_short}\\

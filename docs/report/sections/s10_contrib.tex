@@ -1,3 +1,4 @@
+\needspace{14\baselineskip}
 \section{Contributions and AI assistant disclosure}
 \label{sec:contrib}
 After the shared Milestone 0 work (proposal and source proofs) we split the engineering into two tracks against one written plan \dec{D14}. Both of us can answer for any part of the project.
@@ -22,7 +23,7 @@ Commits & \CommitsChrist{} & \CommitsAdam{}, plus \MergesOwner{} pull-request me
 \item \textbf{Incremental feed (Christ, D20).} The first way of building the simulated feed left the dbt models reading the full operational database, so the watermark limited nothing. We reworked it so a separate extraction step pulls from \code{raw\_operational} with SQL into a new \code{raw} schema, with the watermark, cutoff and overlap stored in the warehouse, and rejected an append-only raw layer, a JSON state file and a cutoff inside dbt.
 \item \textbf{Seller history (Adam, D21).} The dbt snapshot stamped each new version with the wall-clock time of the run, so nearly every order would have fallen back to the unknown seller. We considered a timestamp strategy built from order dates and rejected it because its value does not increase between runs the way dbt needs, then backdated each seller's first version to 1900-01-01 and documented it.
 \end{itemize}
-On the last day the assistant also cross-checked this report against the warehouse and found a wrong test count (97 dbt tests, not 122), an overstated holiday finding, and inaccurate figures for the FX range and the date dimension; we corrected them. This report, including its added analyses (order-level holiday test, seller concentration), was drafted and edited with the assistant and generated from the warehouse by \code{scripts/report\_data.py}.
+On the last day the assistant also cross-checked this report against the warehouse and found a wrong test count (97 dbt tests, not 122), an overstated holiday finding, and inaccurate figures for the FX range and the date dimension. Checking the dashboard screenshots against the tables then showed that the category chart listed the 15 lowest late rates under the label ``Highest late rate''; we fixed the sort, added a regression test and retook the screenshot. We corrected all of these. This report, including its added analyses (order-level holiday test, seller concentration), was drafted and edited with the assistant and generated from the warehouse by \code{scripts/report\_data.py}.
 
 \textbf{Own it, explain it.} The question, the choice of sources, the design decisions and the reading of the results are ours, and so is responsibility for the code and for every number in this report. Each of us can explain the code in our own track and the other's.
 
