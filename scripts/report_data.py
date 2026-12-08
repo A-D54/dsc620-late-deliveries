@@ -665,6 +665,32 @@ for r, n, k, dd in cust_rows:
         f"{esc(r)} & {num(n)} & {num(k)} & {pct(100 * k / n)} [{pct(lo)}, {pct(hi)}] & {dd:.1f} \\\\"
     )
 write("region_cust_overall.tex", "\n".join(lines) + "\n")
+_cb = sorted(cust_rows, key=lambda r: r[2] / r[1])
+_cb_pts = []
+_cb_pts_h = []
+for i, (r, n, k, dd) in enumerate(_cb):
+    lo, hi = wilson(k, n)
+    p = 100 * k / n
+    _cb_pts.append(f"({i},{p:.4f}) += (0,{hi - p:.4f}) -= (0,{p - lo:.4f})")
+    _cb_pts_h.append(f"({p:.4f},{i}) += ({hi - p:.4f},0) -= ({p - lo:.4f},0)")
+write(
+    "cust_region_bars.tex",
+    "\\def\\CustRegNames{"
+    + ",".join(r for r, *_ in _cb)
+    + "}\n"
+    + "\\def\\CustRegCoords{"
+    + " ".join(_cb_pts)
+    + "}\n"
+    + "\\def\\CustRegCoordsH{"
+    + " ".join(_cb_pts_h)
+    + "}\n"
+    + "\\def\\CustRegDays{"
+    + " ".join(f"({i},{dd:.1f})" for i, (_, _, _, dd) in enumerate(_cb))
+    + "}\n"
+    + "\\def\\CustRegLast{"
+    + str(len(_cb) - 1)
+    + "}\n",
+)
 M["CustTopRegion"], M["CustTopRate"] = (
     cust_rows[0][0],
     pct(100 * cust_rows[0][2] / cust_rows[0][1]),

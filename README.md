@@ -97,7 +97,9 @@ the three required charts, a bonus fourth panel):
 ├── scripts/             idempotency proof, diagrams, report build
 └── docs/                design doc, decision log, worklog, tasks, report, slides
     ├── report.pdf            the final report (LaTeX source in docs/report/)
-    └── report_appendix.pdf   supplementary detail, not part of the graded report
+    ├── report_appendix.pdf   supplementary detail, not part of the graded report
+    ├── slides.pdf            the presentation (source and speaker script in docs/slides/)
+    └── slides/               slides.tex, script.md (who says what), qa.md (questions drill)
 ```
 
 `src/transform/` and `src/quality/` are empty on purpose, kept as `.gitkeep`

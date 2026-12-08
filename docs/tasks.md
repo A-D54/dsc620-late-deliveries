@@ -155,15 +155,27 @@ exists in `CLAUDE.md` / `docs/DESIGN.md` / `docs/decisions.md`.
       reliability over time", an interactive view of the History
       extension (pick a seller with recorded tier changes, see their
       rolling on-time rate and tier version by version). 2 new pytest
-      tests, 21 total. Still needed: retake `docs/screenshots/dashboard_*.png`
-      against the new design (no way to save a screenshot to disk from
-      this machine right now; needs a manual capture)
-- [x] Slides (Adam, 2026-12-08, see D26): `docs/slides.pptx`, 14 slides,
-      paced to about 15 minutes, covering every required section plus the
-      History extension and a live-demo pause slide. Visual QA pass found
-      and fixed two layout bugs (data-model diagram arrows crossing label
-      text, the closing slide's title overlapping its own content) before
-      committing
+      tests, 21 total. Screenshots retaken against the new design
+      (`docs/screenshots/dashboard_1.png`-`_4.png`)
+- [x] Slides, round 1 (Adam, 2026-12-08, see D26): `docs/slides.pptx`,
+      a 14-slide pptxgenjs deck. Superseded same day, see D27: Christ's
+      Beamer deck (next line) covers everything this one did plus a full
+      speaker script and a 15-slide Q&A backup bank, and reuses the
+      report's own generated numbers and TikZ style so it cannot drift
+      from the report the way a separately-authored deck can.
+- [x] Slides (Christ, 2026-12-08, see D27): `docs/slides.pdf`, 14 main
+      slides + 15 backup, built from the report data by
+      `python scripts/build_slides.py`; full speaker script in
+      `docs/slides/script.md`, questions drill in `docs/slides/qa.md`.
+      Adopted as the one deck for the submission. Adam (2026-12-08):
+      updated the two places it had gone stale by the time it was merged
+      in, the History/SCD2 slide (still said "each seller has 1 version"
+      from before the real-history rebuild, D24) and the dashboard slide
+      (still showed 3 panels and the old plain-white screenshots, before
+      the D25 visual pass); read and corrected his half of `script.md`
+      and `qa.md`
+- [ ] Rehearse the talk aloud with the script, timed (target 14:15), and do the
+      live-demo dry run on the presenting laptop (`script.md`, "Before you start")
 
 ## Still open (carried over)
 - [x] Verify the Olist/Kaggle dataset license line (Adam, 2026-12-06:

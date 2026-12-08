@@ -1,0 +1,707 @@
+% Final presentation, DSC 620. Build: python scripts/build_slides.py   (or latexmk -pdf slides.tex in docs/slides/)
+% Every number comes from ../report/generated/numbers.tex (written by scripts/report_data.py from the warehouse).
+\PassOptionsToPackage{table,dvipsnames}{xcolor}
+\documentclass[aspectratio=169,11pt]{beamer}
+\input{theme}
+\input{../report/generated/numbers}
+\graphicspath{{../assets/}{../screenshots/}}
+
+\title{Late deliveries in a Brazilian e-commerce marketplace}
+\author{Adam Dandan \& Christ Trad}
+\date{December 2026}
+
+\begin{document}
+
+% =============================================================== 1. title
+\begin{frame}[plain]
+\speaker{}
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[lau] (current page.north west) rectangle ([xshift=13mm]current page.south west);
+  \fill[goldc] ([xshift=13mm]current page.north west) rectangle ([xshift=14.2mm]current page.south west);
+  \node[anchor=north west,inner sep=0] at ([xshift=24mm,yshift=-8mm]current page.north west) {\includegraphics[height=11mm]{lau_logo.png}};
+  \node[anchor=north west,inner sep=0,text width=128mm] at ([xshift=24mm,yshift=-23mm]current page.north west) {%
+    {\fontsize{23}{26}\selectfont\bfseries\spaceskip=0.27em plus 0.03em minus 0.01em\color{lau} Late deliveries in a Brazilian e-commerce marketplace\par}
+    \vspace{2.5mm}
+    {\normalsize\itshape\color{ink} Which product categories, sellers and regions cause the most late deliveries, and do public holidays make it worse?\par}};
+  \foreach \x/\n/\l in {0/\Delivered/delivered items,1/3/sources,2/\ModelsTotal/dbt models,3/\TestsTotal/tests every run,4/1/command} {
+    \node[anchor=north west,inner sep=0,text width=24mm,align=left] at ([xshift=24mm+\x*26mm,yshift=-60mm]current page.north west) {%
+      {\large\bfseries\color{lau}\n}\par{\scriptsize\color{mute}\l}};
+  }
+  \node[anchor=south west,inner sep=0,text width=128mm] at ([xshift=24mm,yshift=5mm]current page.south west) {%
+    {\bfseries Adam Dandan \& Christ Trad}\par
+    {\scriptsize\color{mute} DSC 620 Data Engineering \textbar\ Lebanese American University \textbar\ Instructor: Ahmad Audi \textbar\ December 2026\par}
+    {\scriptsize\color{lau}\texttt{github.com/A-D54/dsc620-late-deliveries}}};
+\end{tikzpicture}
+\end{frame}
+
+% =============================================================== 2. answer first
+\begin{frame}[t]{Destination decides lateness; holidays do not make it worse}
+\speaker{C}
+\begin{columns}[T]
+\column{0.325\textwidth}\herocard{lau}{\LateRate\%}{of delivered items arrive late}{\Late{} of \Delivered{}; 95\% CI \LateRateLo--\LateRateHi\%}
+\column{0.325\textwidth}\herocard{chartblue}{\CustTopRate\%}{late in the \CustTopRegion}{\CustTopRatio$\times$ the \CustLowRegion{} (\CustLowRate\%); waits \CustTopDays{} days vs \MeanDeliveryDays{}}
+\column{0.325\textwidth}\herocard{chartorange}{OR \CmhOR}{holiday purchases}{\HolRate\% vs \NormRate\% late; lower, not higher, after adjusting for month}
+\end{columns}
+\vspace{1mm}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\begin{tcolorbox}[keybox,height=2.5cm]
+\textbf{The question.} Which product categories, sellers and regions cause the most late deliveries, and do public holidays make it worse?
+\end{tcolorbox}
+\column{0.5\textwidth}
+\begin{tcolorbox}[card,height=2.5cm,title={Who asks, and what counts as late}]
+\footnotesize An operations lead: which sellers to coach, when to buy carrier capacity, which regions need an honest promised date.\par\vspace{1mm}
+\scriptsize\textbf{Late} = delivered after the date promised at checkout. The \LateNull{} undelivered items stay unknown, never counted as on time.
+\end{tcolorbox}
+\end{columns}
+\end{frame}
+
+% =============================================================== 3. sources
+\begin{frame}[t]{Three sources, two types, each proven with 50+ records first}
+\speaker{C}
+\begin{columns}[T]
+\column{0.325\textwidth}
+\begin{tcolorbox}[card,height=3.95cm,title={Olist \textbar\ relational database}]
+\footnotesize\begin{itemize}\setlength\itemsep{1.5pt}
+\item 9 tables loaded into DuckDB, read back with SQL
+\item \OpOrders{} orders, \OpItems{} items
+\item \OpSellers{} sellers, \UniqueCustomers{} customers
+\item \OrderDateMin{} to \OrderDateMax{}
+\item CC BY-NC-SA 4.0
+\end{itemize}
+\end{tcolorbox}
+\column{0.325\textwidth}
+\begin{tcolorbox}[card,height=3.95cm,title={Nager.Date \textbar\ REST API}]
+\footnotesize\begin{itemize}\setlength\itemsep{1.5pt}
+\item no key, one call per year
+\item \OpHolidayRows{} rows for \HolidayYears{} years
+\item \HolidayDates{} distinct dates; regional days share one
+\item \DimDateHoliday{} of the \DimDateDays{} order days are holidays
+\end{itemize}
+\end{tcolorbox}
+\column{0.325\textwidth}
+\begin{tcolorbox}[card,height=3.95cm,title={Frankfurter \textbar\ REST API}]
+\footnotesize\begin{itemize}\setlength\itemsep{1.5pt}
+\item no key; ECB rates, BRL to USD, one range call
+\item \FxQuoted{} quoted business days
+\item BRL moved \FxSwing\% during the orders, so one flat rate would be wrong
+\item as-of join, last quote carried forward
+\end{itemize}
+\end{tcolorbox}
+\end{columns}
+\vspace{1.2mm}
+\begin{tcolorbox}[keybox]
+\footnotesize\textbf{No secrets in the repository.} The Kaggle token lives in \code{.env}; the two APIs need no key. Raw data is saved as received and never edited.
+\end{tcolorbox}
+\end{frame}
+
+% =============================================================== 4. architecture
+\begin{frame}[t]{One DuckDB file, bronze to gold, with a quarantine route}
+\speaker{C}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+\begin{scope}[on background layer]
+  \fill[rule!45,rounded corners=3pt] (0,-0.25) rectangle (2.0,4.9);
+  \fill[bronze!14,rounded corners=3pt] (2.3,-0.25) rectangle (5.0,4.9);
+  \fill[silverc!16,rounded corners=3pt] (5.3,-0.25) rectangle (8.3,4.9);
+  \fill[goldc!16,rounded corners=3pt] (8.6,-0.25) rectangle (11.7,4.9);
+  \fill[chartblue!10,rounded corners=3pt] (12.0,-0.25) rectangle (14.1,4.9);
+\end{scope}
+\node[tag=ink!60] at (1.0,4.6) {SOURCES};
+\node[tag=bronze] at (3.65,4.6) {BRONZE \textbar\ raw};
+\node[tag=silverc] at (6.8,4.6) {SILVER \textbar\ conform};
+\node[tag=goldc!80!black] at (10.15,4.6) {GOLD \textbar\ classify};
+\node[tag=chartblue] at (13.05,4.6) {SERVE};
+\node[src,minimum width=1.75cm,minimum height=0.9cm] (S1) at (1.0,3.65) {\textbf{Olist}\\9 tables};
+\node[src,minimum width=1.75cm,minimum height=0.9cm] (S2) at (1.0,2.2) {\textbf{Nager.Date}\\holidays};
+\node[src,minimum width=1.75cm,minimum height=0.9cm] (S3) at (1.0,0.75) {\textbf{Frankfurter}\\BRL$\to$USD};
+\node[box=bronze,minimum width=2.35cm,minimum height=0.9cm] (B1) at (3.65,3.65) {\code{data/raw/}\\as received};
+\node[box=bronze,minimum width=2.35cm,minimum height=0.9cm] (B2) at (3.65,2.2) {\code{raw\_operational}\\full dump};
+\node[box=bronze,minimum width=2.35cm,minimum height=0.9cm] (B3) at (3.65,0.75) {\code{raw}\\incremental slice};
+\node[box=silverc,minimum width=2.65cm,minimum height=1.4cm] (Sv1) at (6.8,1.4) {\textbf{staging} (\ModelsStaging)\\1:1 per source\\rename, cast, dedup};
+\node[box=silverc,minimum width=2.65cm,minimum height=1.2cm] (Sv2) at (6.8,3.5) {\textbf{silver} (\ModelsSilver)\\standardize, flag,\\descriptive joins};
+\node[box=goldc,minimum width=2.75cm,minimum height=1.4cm] (G1) at (10.15,3.5) {\textbf{gold} (\ModelsGold)\\4 dims + snapshot\\\code{fact\_order\_item}};
+\node[bad,minimum width=2.75cm,minimum height=1.0cm] (G2) at (10.15,1.4) {\textbf{quality} (\ModelsQuality)\\quarantine, each row\\with a reason};
+\node[box=chartblue,minimum width=1.8cm,minimum height=1.7cm] (D) at (13.05,3.5) {\textbf{Dash}\\3 charts\\2 callbacks};
+\foreach \s/\b in {S1/B1,S2/B2,S3/B3} { \draw[flow] (\s.east) -- (\b.west); }
+\draw[flow] (B1) -- (B2);
+\node[lab,anchor=west] at (3.72,2.93) {load};
+\draw[flow] (B2) -- (B3);
+\node[lab,anchor=west] at (3.72,1.48) {SQL};
+\draw[dflow] (B2.east) -- (B2.east -| Sv1.west);
+\draw[flow] (B3.east) -- (B3.east -| Sv1.west);
+\draw[flow] (Sv1) -- (Sv2);
+\draw[flow] (Sv2) -- (G1);
+\draw[qflow] (Sv2.south east) -- node[lab,pos=0.5,above,sloped,text=qred]{flag} (G2.north west);
+\draw[qflow] (G2.north) -- node[lab,right,text=qred]{excluded} (G1.south);
+\draw[flow] (G1) -- (D);
+\node[box=lau,fill=lausoft,minimum width=6.0cm,minimum height=0.7cm] (O1) at (3.0,-1.0) {\code{run\_pipeline.py}: extract, dbt, test, log};
+\node[box=lau,fill=lausoft,minimum width=4.4cm,minimum height=0.7cm] (O2) at (8.3,-1.0) {GitHub Actions: daily cron};
+\node[box=lau,fill=lausoft,minimum width=3.4cm,minimum height=0.7cm] (O3) at (12.35,-1.0) {\code{pipeline}: watermark, log};
+\end{tikzpicture}
+\end{frame}
+
+% =============================================================== 5. incremental
+\begin{frame}[t]{Incremental feed: a moving cutoff, a watermark and a 7-day overlap}
+\speaker{C}
+\centering
+\begin{tikzpicture}[x=0.93cm,y=0.68cm]
+\tikzset{rowlab/.style={anchor=east,font=\sffamily\scriptsize\bfseries},inbar/.style={anchor=west,font=\sffamily\scriptsize}}
+\node[rowlab] at (3.1,0) {after run $n$};
+\fill[silverc!35] (3.3,-0.3) rectangle (10,0.3);
+\node[inbar] at (3.4,0) {loaded in earlier runs};
+\draw[very thick,lau] (10,-0.55) -- (10,0.55);
+\node[anchor=west,font=\sffamily\scriptsize] at (10.1,0) {$W_n = C_n$};
+\node[rowlab] at (3.1,1.7) {run $n{+}1$ pulls};
+\fill[pattern=north east lines,pattern color=chartorange] (9.16,1.4) rectangle (10,2.0);
+\draw[chartorange,thick] (9.16,1.4) rectangle (10,2.0);
+\fill[lau!35] (10,1.4) rectangle (13.6,2.0);
+\draw[lau,thick] (10,1.4) rectangle (13.6,2.0);
+\node[font=\sffamily\scriptsize] at (11.8,1.7) {new slice: 30 days};
+\node[anchor=east,font=\sffamily\scriptsize,text=chartorange!70!black] at (9.08,1.7) {overlap: 7 days, replaced in place};
+\node[rowlab] at (3.1,3.4) {after run $n{+}1$};
+\fill[silverc!35] (3.3,3.1) rectangle (13.6,3.7);
+\node[inbar] at (3.4,3.4) {earlier runs and this run};
+\draw[very thick,lau] (13.6,2.85) -- (13.6,3.95);
+\node[anchor=west,font=\sffamily\scriptsize] at (13.7,3.4) {$W_{n+1}$};
+\draw[dotted,mute] (10,0.55) -- (10,1.38);
+\draw[dotted,mute] (10,2.02) -- (10,3.08);
+\draw[dotted,mute] (13.6,2.02) -- (13.6,3.08);
+\draw[->,thick,ink!60] (3.3,-1.0) -- (14.6,-1.0) node[right,font=\sffamily\scriptsize]{time};
+\end{tikzpicture}
+\vspace{1mm}
+\begin{columns}[T]
+\column{0.325\textwidth}
+\begin{tcolorbox}[card,height=1.8cm,title={Watermark and cutoff}]
+\scriptsize The cutoff moves 30 days per run. The watermark, the latest purchase loaded, is saved in \code{pipeline.watermark}.
+\end{tcolorbox}
+\column{0.325\textwidth}
+\begin{tcolorbox}[card,height=1.8cm,title={Overlap catches late edits}]
+\scriptsize The last 7 days are pulled again, so a row changed after its first load is corrected, not missed.
+\end{tcolorbox}
+\column{0.325\textwidth}
+\begin{tcolorbox}[card,height=1.8cm,title={Upsert on \code{order\_id}}]
+\scriptsize Re-pulls replace, never duplicate. Every run checks extracted $=$ loaded and writes one \code{run\_log} row.
+\end{tcolorbox}
+\end{columns}
+\end{frame}
+
+% =============================================================== 6. LIVE run
+\begin{frame}[t,fragile]{LIVE: one command, run twice, nothing changes}
+\speaker{C}
+\begin{columns}[T]
+\column{0.55\textwidth}
+\begin{tcolorbox}[enhanced,colback=zebra,colframe=rule,boxrule=0.6pt,arc=2pt,left=1mm,right=1mm,top=1.2mm,bottom=1.2mm,
+    title={\scriptsize\bfseries\code{\$ python run\_pipeline.py --no-advance 2>\&1 | grep INFO}},colbacktitle=white,coltitle=lau,fonttitle=\scriptsize]
+\begin{lstlisting}[style=term,escapeinside={(*@}{@*)}]
+operational database already loaded, skipping download
+holidays already loaded, skipping the Nager.Date pull
+fx rates already loaded, skipping the Frankfurter pull
+extract: 2 orders pulled (0 new, 2 re-pulled), 0 items
+reconcile: extracted 2, loaded 2, quarantined 0 -> OK
+dbt seed: 1 success
+dbt run: (*@\ModelsTotal@*) success
+dbt snapshot: 1 success
+dbt run: (*@\ModelsTotal@*) success
+dbt test: (*@\TestsStop@*) pass, (*@\TestsWarn@*) warn
+quarantine: (*@\QuarItems@*) order items excluded from the fact
+run_log: wrote <run id> (success)
+pipeline run <run id> finished: success
+\end{lstlisting}
+\end{tcolorbox}
+\column{0.43\textwidth}
+\begin{tcolorbox}[card,height=3.7cm,title={What to watch}]
+\footnotesize
+\begin{tabular}{@{}l@{\hspace{2mm}}l@{}}
+\textcolor{lau}{\textbf{1}} & \textbf{extract}: overlap re-pulled\\[1pt]
+\textcolor{lau}{\textbf{2}} & \textbf{reconcile}: extracted $=$ loaded\\[1pt]
+\textcolor{lau}{\textbf{3}} & \textbf{dbt run}: \ModelsTotal{} models, twice\\[1pt]
+\textcolor{lau}{\textbf{4}} & \textbf{snapshot}: seller tier history\\[1pt]
+\textcolor{lau}{\textbf{5}} & \textbf{test}: \TestsStop{} pass, \TestsWarn{} warn\\[1pt]
+\textcolor{lau}{\textbf{6}} & \textbf{run\_log}: one row, success\\
+\end{tabular}\par\vspace{1.5mm}
+\scriptsize\color{mute} A failed step still writes a \code{failed} row and exits non-zero.
+\end{tcolorbox}
+\vspace{1.5mm}
+\begin{tcolorbox}[keybox]
+\scriptsize\textbf{Saved proof:} two runs at the same cutoff leave \IdemTables{} tables identical by row count and content hash: \textbf{\IdemVerdict}.
+\end{tcolorbox}
+\end{columns}
+\end{frame}
+
+% =============================================================== 7. star schema
+\begin{frame}[t]{Star schema: one row per order item, one explicit grain}
+\speaker{A}
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm]
+\tikzset{dim/.style={draw=goldc!80!black,fill=goldc!10,thick,rounded corners=2pt,inner sep=3pt,align=left,font=\sffamily\scriptsize},
+  fk/.style={font=\sffamily\scriptsize\bfseries,text=lau,inner sep=1pt},
+  note/.style={fill=lausoft,rounded corners=2pt,inner sep=3.5pt,align=left,font=\sffamily\scriptsize,text width=3.2cm}}
+\node[dim,text width=4.3cm] (D) at (7.0,4.1) {\textbf{dim\_date} (\DimDateRows{} days, 3 roles)\\\code{date\_key}, \code{is\_weekend}\\\textbf{\code{is\_brazil\_holiday}} (Nager.Date)};
+\node[dim,text width=3.0cm] (P) at (1.75,1.85) {\textbf{dim\_product} (\DimProductRows{})\\\code{product\_id}\\English category\\size and weight bands};
+\node[dim,text width=3.0cm] (C) at (12.25,1.85) {\textbf{dim\_customer} (\DimCustomerRows{})\\\code{customer\_unique\_id}\\city, state, \textbf{region}\\(from a seed)};
+\node[draw=lau,fill=lausoft,thick,rounded corners=2pt,inner sep=4pt,align=left,font=\sffamily\scriptsize,text width=5.0cm] (F) at (7.0,1.85) {%
+\textbf{\normalsize fact\_order\_item}\\
+\textbf{keys} \code{order\_id}, \code{order\_item\_id}\\
+\textbf{FK} 3 date keys, product, customer, seller\\
+\textbf{measures} \code{price}, \code{freight}, USD, \code{delivery\_days}, \code{days\_late}\\
+\textbf{flags} \code{is\_late}, \code{is\_delivered}};
+\node[dim,text width=5.2cm,draw=lau,fill=lausoft] (S) at (7.0,-0.45) {\textbf{dim\_seller} (\DimSellerRows{}) \textcolor{lau}{\textbf{SCD Type 2}}\\\code{seller\_key} = hash(seller\_id, \code{effective\_from})\\\textbf{\code{on\_time\_tier}} tracked; region from the seed};
+\draw[flow] (F.north) -- node[fk,right]{purchase, estimated, delivered} (D.south);
+\draw[flow] (F.west) -- (P.east);
+\draw[flow] (F.east) -- (C.west);
+\draw[flow,very thick,draw=lau] (F.south) -- node[fk,right]{seller as of the order date} (S.north);
+\node[note,anchor=south west] at (0,-1.15) {\textbf{Grain:} one row per order item, \FactRows{} rows.};
+\node[note,anchor=south east] at (14.1,-1.15) {Every dimension has an unknown member, so a missing key is visible, not \code{NULL}.};
+\end{tikzpicture}
+\end{frame}
+
+% =============================================================== 8. the data problem
+\begin{frame}[t]{The data problem: \UniqueCustomers{} real customers hide in \OpCustomerRows{} rows}
+\speaker{A}
+\begin{columns}[T]
+\column{0.48\textwidth}
+\begin{tikzpicture}[x=1cm,y=1cm]
+\fill[qred!25] (0,1.45) rectangle (6.0,2.0);
+\node[anchor=west,font=\sffamily\scriptsize\bfseries] at (0.1,1.72) {\code{customer\_id}: \OpCustomerRows{}, one per order};
+\fill[lau!35] (0,0.75) rectangle (5.8,1.3);
+\node[anchor=west,font=\sffamily\scriptsize\bfseries] at (0.1,1.02) {\code{customer\_unique\_id}: \UniqueCustomers{} people};
+\end{tikzpicture}\par\vspace{1mm}
+\footnotesize
+\begin{itemize}\setlength\itemsep{2pt}
+\item \RepeatCustomers{} people bought more than once, under different \code{customer\_id}s.
+\item \ConflictingCustomers{} have a conflicting state or city.
+\item \textbf{Fix} \dec{D15}: \code{dim\_customer} is keyed on \code{customer\_unique\_id}; conflicts take the lowest \code{customer\_id}.
+\end{itemize}
+\vspace{1mm}
+\begin{tcolorbox}[warnbox]
+\scriptsize Keyed on the wrong id, every repeat purchase is a new customer, and any non-unique key silently multiplies fact rows.
+\end{tcolorbox}
+\column{0.51\textwidth}
+\begin{tcolorbox}[card,title={Row count after every join into the fact}]
+\slidetable
+\begin{tabularx}{\linewidth}{@{}Y R{1.5cm} R{1.1cm}@{}}
+\rowcolor{lau}\hdr{Join} & \hdr{Rows after} & \hdr{Change}\\
+Order items & \RawItems & --\\
++ silver orders & \FactRows & $-$\QuarItems\\
++ customers & \FactRows & 0\\
++ 3 date roles & \FactRows & 0\\
++ product, customer & \FactRows & 0\\
++ seller, as of the order & \FactRows & 0\\
++ FX rate, as of purchase & \FactRows & 0\\
+\end{tabularx}
+\par\vspace{1mm}{\scriptsize\color{mute} The only drop is the \QuarItems{} items of quarantined orders. No join ever adds a row.}
+\end{tcolorbox}
+\end{columns}
+\end{frame}
+
+% =============================================================== 9. quality
+\begin{frame}[t]{\TestsTotal{} tests on every run, quarantine with reasons, counts that add up}
+\speaker{A}
+\begin{columns}[T]
+\column{0.46\textwidth}
+\begin{tikzpicture}
+\begin{axis}[slide,xbar,width=0.97\linewidth,height=4.6cm,bar width=7pt,xmin=0,xmax=68,
+  symbolic y coords={not null,unique,relationships,accepted values,singular SQL,non negative},
+  ytick=data,ytick pos=left,xtick pos=bottom,y dir=reverse,enlarge y limits=0.12,xlabel={tests},grid=none,
+  nodes near coords,every node near coord/.append style={font=\sffamily\scriptsize\bfseries,anchor=west}]
+\addplot[fill=lau,draw=lau] coordinates {(\TestsNotNull,not null) (\TestsUnique,unique) (\TestsRelationships,relationships) (\TestsAcceptedValues,accepted values) (\TestsSingular,singular SQL) (\TestsNonNegative,non negative)};
+\end{axis}
+\end{tikzpicture}
+\column{0.52\textwidth}
+\begin{tikzpicture}[x=1cm,y=1cm]
+\node[box=bronze,minimum width=2.1cm,minimum height=0.95cm] (a) at (1.05,0) {\textbf{\RawItems}\\raw items};
+\node[box=lau,minimum width=2.1cm,minimum height=0.95cm,fill=lausoft] (b) at (4.1,0) {\textbf{\FactRows}\\fact rows};
+\node[bad,minimum width=1.9cm,minimum height=0.8cm] (q) at (2.55,-1.45) {\textbf{$-$\QuarItems}\\quarantined};
+\draw[flow] (a) -- (b);
+\draw[qflow] (2.55,0) -- (q.north);
+\end{tikzpicture}\par\vspace{1.5mm}
+\scriptsize
+\begin{tabular}{@{}l@{\hspace{2mm}}L{4.5cm}@{}}
+\textcolor{qred}{\textbf{stop}} & \TestsStop{} tests; a duplicate or broken key aborts the run\\[1pt]
+\textcolor{goldc!80!black}{\textbf{quarantine}} & failing rows move to a table with a reason, never dropped\\[1pt]
+\textcolor{mute}{\textbf{warn}} & \TestsWarn{} test, logged: \DeliveredNoDate{} delivered orders have no date\\
+\end{tabular}
+\end{columns}
+\vspace{1.5mm}
+\begin{tcolorbox}[keybox]
+\scriptsize\textbf{Reconciliation, every run:} extracted $=$ loaded $+$ 0, and end to end \FlowCheck. The numbers are checked, not asserted.
+\end{tcolorbox}
+\end{frame}
+
+% =============================================================== 10. dashboard
+\begin{frame}[t]{LIVE dashboard: three charts, two callbacks, gold schema only}
+\speaker{A}
+\begin{columns}[T]
+\column{0.325\textwidth}
+\begin{tcolorbox}[card,left=1.6mm,right=1.6mm,title={1 \textbar\ By month}]
+\includegraphics[width=\linewidth]{dashboard_1.png}\par\scriptsize\color{mute} Late rate by purchase month
+\end{tcolorbox}
+\column{0.325\textwidth}
+\begin{tcolorbox}[card,left=1.6mm,right=1.6mm,title={2 \textbar\ By category}]
+\includegraphics[width=\linewidth]{dashboard_2.png}\par\scriptsize\color{mute} Callback: highest rate or most items
+\end{tcolorbox}
+\column{0.325\textwidth}
+\begin{tcolorbox}[card,left=1.6mm,right=1.6mm,title={3 \textbar\ Region and holiday}]
+\includegraphics[width=\linewidth]{dashboard_3.png}\par\scriptsize\color{mute} Callback: seller or customer region
+\end{tcolorbox}
+\end{columns}
+\vspace{2.5mm}
+\begin{tcolorbox}[keybox]
+\footnotesize\textbf{Demo.} \code{python dashboard/app.py}, then switch the category sort and the region toggle. Undelivered items are excluded and months under 100 items stay off the chart, so no point plots at 0\% or 100\%.
+\end{tcolorbox}
+\end{frame}
+
+% =============================================================== 11. the answer
+\begin{frame}[t]{The answer: region dominates; categories and sellers are broad}
+\speaker{A}
+\begin{columns}[T]
+\column{0.56\textwidth}
+\begin{tikzpicture}
+\input{../report/generated/cust_region_bars}
+\begin{axis}[slide,xbar,width=\linewidth,height=5.1cm,bar width=12pt,xmin=0,xmax=16,
+  ymin=-0.6,ymax=\CustRegLast.6,ytick={0,...,\CustRegLast},yticklabels/.expanded=\CustRegNames,ytick pos=left,xtick pos=bottom,legend pos=south east,
+  xlabel={late rate (\%) by customer region, 95\% interval},grid=major,
+  nodes near coords,point meta=x,nodes near coords style={font=\sffamily\scriptsize\bfseries,anchor=east,text=white,xshift=-16pt,/pgf/number format/.cd,fixed,precision=1}]
+\addplot[fill=chartblue,draw=chartblue,forget plot,error bars/.cd,x dir=both,x explicit,error bar style={line width=0.7pt,black!70}] coordinates {\CustRegCoordsH};
+\draw[dashed,chartorange,very thick] (axis cs:\LateRate,-0.6) -- (axis cs:\LateRate,\CustRegLast.6);
+\addlegendimage{legend image code/.code={\draw[dashed,chartorange,very thick] (0cm,0cm) -- (0.5cm,0cm);}}
+\addlegendentry{all items \LateRate\%}
+\end{axis}
+\end{tikzpicture}
+\column{0.43\textwidth}
+\begin{tcolorbox}[card,height=2.35cm,title={Categories}]
+\scriptsize\code{\CatCountTop} holds \CatCountTopShare\% of late items at \CatCountTopRate\%, near the \MedianCatRate\% median: large, not bad. The highest rates sit on tiny categories (\CatTopRate\% on \CatTopN{} items).
+\end{tcolorbox}
+\vspace{1.5mm}
+\begin{tcolorbox}[card,height=2.35cm,title={Sellers}]
+\scriptsize \SellersNoLate{} of \SellersDelivered{} sellers had no late item. The top 5\% (\TopFivePctSellers) hold \TopFivePctShare\% of late items but \TopFivePctItemShare\% of volume; the ten largest hold \TopSellersTen\%.
+\end{tcolorbox}
+\end{columns}
+\end{frame}
+
+% =============================================================== 12. holidays
+\begin{frame}[t]{Holidays: no worse, and we say how sure we are}
+\speaker{A}
+\input{../report/generated/monthly}
+\input{../report/generated/holiday_overlay}
+\begin{tikzpicture}
+\begin{axis}[slide,height=4.0cm,ymin=0,ymax=21,xmin=-0.5,xmax=\MonthLast.5,unbounded coords=jump,
+  xtick={0,...,\MonthLast},xticklabels/.expanded=\MonthLabels,x tick label style={rotate=90,anchor=east,font=\sffamily\fontsize{6.5}{7}\selectfont},
+  ylabel={late rate (\%)},ytick={0,5,10,15,20},legend pos=north west,legend columns=2]
+\addplot[chartblue,mark=*,mark size=1.5pt] coordinates {\MonthCoords};
+\addlegendentry{all purchases in the month}
+\addplot[chartorange,only marks,mark=square*,mark size=1.8pt,error bars/.cd,y dir=both,y explicit,error bar style={line width=0.6pt}] coordinates {\HolOverlay};
+\addlegendentry{holiday purchase dates (95\% interval)}
+\end{axis}
+\end{tikzpicture}
+\vspace{0.5mm}
+\begin{columns}[T]
+\column{0.48\textwidth}
+\begin{tcolorbox}[card,height=1.75cm,title={Unadjusted, per order}]
+\scriptsize Holiday \HolRate\% (\HolLate{} of \HolOrders{}) against \NormRate\% (\NormLate{} of \NormOrders{}); $p=\HolP$, no significant difference.
+\end{tcolorbox}
+\column{0.48\textwidth}
+\begin{tcolorbox}[card,height=1.75cm,title={Adjusted for month}]
+\scriptsize Mantel--Haenszel over \CmhStrata{} monthly strata: odds ratio \textbf{\CmhOR}, $p$\,\CmhP. An association, not a cause; the promised-date check has only \EstHolOrders{} orders.
+\end{tcolorbox}
+\end{columns}
+\end{frame}
+
+% =============================================================== 13. extensions
+\begin{frame}[t]{Two extensions: scheduling and a Type-2 seller history}
+\speaker{B}
+\begin{columns}[T]
+\column{0.49\textwidth}
+\begin{tcolorbox}[card,height=4.9cm,title={Scheduling \textbar\ Christ}]
+\footnotesize\begin{itemize}\setlength\itemsep{2.5pt}
+\item GitHub Actions, daily at 05:17 UTC
+\item pytest first (\PytestTotal{} tests), then the pipeline
+\item the warehouse is cached so the watermark survives between runs
+\item every run writes a \code{run\_log} row: status, cutoff, extracted, loaded, quarantined
+\item cold start on Actions: cutoff 2016-10-03, 28 extracted, 28 loaded
+\end{itemize}
+\end{tcolorbox}
+\column{0.49\textwidth}
+\begin{tcolorbox}[card,height=4.9cm,title={History (SCD2) \textbar\ Adam}]
+\footnotesize Seller \code{on\_time\_tier} from the rolling on-time rate; the fact joins to the tier in effect on the order date.\par\vspace{1.5mm}
+\begin{tikzpicture}[x=1cm,y=0.62cm]
+\foreach \y/\n/\c/\r/\col in {2/Good/\TierGood/4.9/lau,1/Average/\TierAverage/13.6/goldc!85!black,0/Poor/\TierPoor/39.4/qred} {
+  \node[anchor=east,font=\sffamily\scriptsize\bfseries] at (2.9,\y) {\n, \c{} sellers};
+  \fill[\col] (3.0,\y-0.22) rectangle ({3.0+\r*0.05},\y+0.22);
+  \node[anchor=west,font=\sffamily\scriptsize] at ({3.1+\r*0.05},\y) {\r\% late};
+}
+\end{tikzpicture}\par\vspace{1.5mm}
+\scriptsize\color{mute} Honest limit: Poor is late by construction (the tier comes from the late rate), and each seller has \SellerVersionsMax{} version today because the feed has caught up.
+\end{tcolorbox}
+\end{columns}
+\end{frame}
+
+% =============================================================== 14. limits, AI, thanks
+\begin{frame}[t]{Limits, AI disclosure, and how to reproduce it}
+\speaker{B}
+\begin{columns}[T]
+\column{0.325\textwidth}
+\begin{tcolorbox}[card,height=3.7cm,title={Limits}]
+\scriptsize\begin{itemize}\setlength\itemsep{1.5pt}
+\item the feed is simulated from a closed 2016 to 2018 dump
+\item the seller view is thin: \PoorSmallPct\% of Poor sellers have under 10 deliveries
+\item descriptive statistics only; items of one order are not independent
+\end{itemize}
+\end{tcolorbox}
+\column{0.325\textwidth}
+\begin{tcolorbox}[card,height=3.7cm,title={AI assistant disclosure}]
+\scriptsize We used Claude Code throughout: we planned first, directed it on our own track, ran and checked everything. In the final review it found that the dashboard category chart showed the \emph{lowest} rates; we fixed it and added a test.
+\end{tcolorbox}
+\column{0.325\textwidth}
+\begin{tcolorbox}[card,height=3.7cm,title={Reproduce it}]
+\scriptsize\code{pip install -r requirements.txt}\\
+\code{cp .env.example .env}\\
+\code{python run\_pipeline.py}\\
+\code{python dashboard/app.py}\par\vspace{1.5mm}
+\mutetext{Tagged \code{v1.0}; report and appendix in \code{docs/}.}
+\end{tcolorbox}
+\end{columns}
+\vspace{2mm}
+\begin{tcolorbox}[enhanced,colback=lau,colframe=lau,arc=3pt,left=4mm,right=4mm,top=2.2mm,bottom=2.2mm]
+\color{white}\large\bfseries Thank you. Questions? \hfill\footnotesize\mdseries\texttt{github.com/A-D54/dsc620-late-deliveries}
+\end{tcolorbox}
+\end{frame}
+
+% ====================================================================== BACKUP
+\appendix
+\backuptrue
+
+\begin{frame}[t]{Backup: where to jump for each question}
+\speaker{}
+\slidetable
+\begin{tabularx}{\linewidth}{@{}L{6.3cm} Y@{}}
+\rowcolor{lau}\hdr{If asked} & \hdr{Show}\\
+How do you avoid duplicates on a re-run? & 5, 6, B1, B5\\
+How do you prove a second run changes nothing? & 6, B1, B14\\
+What is the grain, and why not join payments? & 7, 8, B11\\
+What happens when a test fails? & 9, B3, B8\\
+How do you know the numbers add up? & 9, B7\\
+How is the seller history built, and what is its limit? & 13, B4\\
+How are reais converted to dollars? & B6\\
+How are dbt layers and tests organised? & B2, B3\\
+Which category, region or holiday numbers sit behind the answer? & B9, B10\\
+Why these design choices? & B11\\
+Who did what? & B12\\
+Can I run it myself? & B13\\
+\end{tabularx}
+\end{frame}
+
+\begin{frame}[t,fragile]{B1 \textbar\ Demo fallback: the real output of a successful run}
+\speaker{}
+\begin{tcolorbox}[enhanced,colback=zebra,colframe=rule,boxrule=0.6pt,arc=2pt,left=1mm,right=1mm,top=1.2mm,bottom=1.2mm]
+\lstinputlisting[style=term,firstline=14,lastline=24]{../proof/idempotency_run.txt}
+\end{tcolorbox}
+\vspace{1.5mm}
+\begin{tcolorbox}[keybox]
+\footnotesize Captured 2026-12-07 on the build machine from \code{docs/proof/idempotency\_run.txt}. The comparison of all \IdemTables{} tables after the second run ends with \textbf{\IdemVerdict}. If the live run fails, say so, show this slide, and move on.
+\end{tcolorbox}
+\end{frame}
+
+\begin{frame}[t]{B2 \textbar\ dbt layers: one job each}
+\speaker{}
+\slidetable
+\begin{tabularx}{\linewidth}{@{}L{2.0cm} R{1.5cm} R{1.1cm} Y@{}}
+\rowcolor{lau}\hdr{Layer} & \hdr{Models} & \hdr{Tests} & \hdr{Job}\\
+staging & \ModelsStaging{} + seed & \TestsStaging & 1:1 per source table: rename, cast, dedup on the natural key, latest load wins\\
+silver & \ModelsSilver & \TestsSilver & conform: standardize, null placeholders, flag invalid rows, descriptive joins only\\
+gold & \ModelsGold{} + snapshot & \TestsGold & classify: dimensions, fact, business rules (\code{is\_late}, tiers, holiday flag)\\
+quality & \ModelsQuality & \TestsQuality & quarantine tables, each row with a reason\\
+\textbf{total} & \textbf{\ModelsTotal} & \textbf{\TestsTotal} & \LineageNodes{} nodes and \LineageEdges{} edges in the dbt graph\\
+\end{tabularx}
+\vspace{2mm}
+\begin{tcolorbox}[keybox]
+\footnotesize\textbf{Silver conforms, Gold classifies.} If every consumer would agree on a value, it is Silver; if it depends on a business rule or threshold (late, a tier, a holiday flag), it is Gold. Sources use \code{source()}, everything else \code{ref()}.
+\end{tcolorbox}
+\end{frame}
+
+\begin{frame}[t]{B3 \textbar\ The \TestsTotal{} tests by family}
+\speaker{}
+\slidetable
+\begin{tabularx}{\linewidth}{@{}L{2.6cm} R{0.9cm} Y@{}}
+\rowcolor{lau}\hdr{Family} & \hdr{Count} & \hdr{What it guards}\\
+not\_null & \TestsNotNull & keys, foreign keys, measures\\
+unique & \TestsUnique & natural and surrogate keys of every layer\\
+relationships & \TestsRelationships & fact to 3 date roles, product, customer, seller; items to orders\\
+accepted\_values & \TestsAcceptedValues & order status, seller tier, quarantine reasons, date issues\\
+non\_negative & \TestsNonNegative & price, freight and USD amounts (a reusable generic test)\\
+singular SQL & \TestsSingular & unique fact key, fact row count, quarantine exclusion, one warning\\
+\textbf{total} & \textbf{\TestsTotal} & \TestsStop{} stop-severity, \TestsWarn{} warning\\
+\end{tabularx}
+\vspace{2mm}
+\begin{tcolorbox}[keybox]
+\footnotesize Tests run inside \code{python run\_pipeline.py} on every run. A \textbf{stop} failure aborts with a non-zero exit code and still writes a \code{failed} \code{run\_log} row.
+\end{tcolorbox}
+\end{frame}
+
+\begin{frame}[t,fragile]{B4 \textbar\ Seller history: the point-in-time join and its limits}
+\speaker{}
+\begin{columns}[T]
+\column{0.46\textwidth}
+\begin{tcolorbox}[card,title={Join in effect at the order date}]
+\begin{lstlisting}[style=sqls]
+left join dim_seller d
+  on  f.seller_id = d.seller_id
+  and f.order_date >= d.effective_from
+  and (f.order_date < d.effective_to
+       or d.effective_to is null)
+\end{lstlisting}
+\end{tcolorbox}
+\column{0.53\textwidth}
+\footnotesize
+\begin{itemize}\setlength\itemsep{2pt}
+\item dbt snapshot, check strategy on \code{on\_time\_tier}: a new row only when the tier really changes.
+\item The first version is backdated to 1900-01-01, so every order finds a seller row.
+\item Today each seller has at most \SellerVersionsMax{} version: the warehouse was loaded in one catch-up. Real changes appear as the feed advances.
+\item The tier uses a seller's whole loaded history (hindsight) and has no minimum order count: \PoorSmall{} of \PoorAll{} Poor sellers (\PoorSmallPct\%) have under 10 deliveries.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+\begin{frame}[t]{B5 \textbar\ Cold start, overlap re-pull and what the tests pin down}
+\speaker{}
+\footnotesize
+\begin{itemize}\setlength\itemsep{3pt}
+\item \textbf{Cold start on GitHub Actions} (empty cache): cutoff 2016-10-03, 28 orders extracted, 28 loaded, 0 quarantined.
+\item \textbf{Re-run at the final cutoff:} 2 orders were re-pulled from the 7-day overlap and replaced identically; nothing duplicated.
+\item \textbf{Thirteen of the \PytestTotal{} pytest tests} cover the extraction: cutoff and window arithmetic, extracted $=$ loaded, a second run at the same cutoff changes nothing, an overlap re-pull never duplicates, a changed source row inside the overlap is updated, a full load matches the source, the cutoff cannot move backwards.
+\item \textbf{Why the overlap exists:} an order edited after its first extraction (status change, late delivery date) is corrected on the next pull instead of staying stale.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[t]{B6 \textbar\ Converting reais to dollars: an as-of join}
+\speaker{}
+\footnotesize
+\begin{itemize}\setlength\itemsep{3pt}
+\item The ECB quotes business days only: \FxQuoted{} quoted days, \FxQuotedInRange{} of them inside the order period.
+\item \code{price\_usd} $=$ price in BRL $\times$ the last quote on or before the purchase date; \FxDays{} calendar days, \FxFilled{} of them carried forward from the previous business day, \FxMissing{} missing. Never interpolated.
+\item BRL moved \FxSwing\% from its low (\FxLow) to its high (\FxHigh) during the orders, so one flat rate would be wrong.
+\item The pull covers the real order range, not only the proposal's proof window \dec{D22}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}[t]{B7 \textbar\ The run log: one row per run, newest first}
+\speaker{}
+\slidetable
+\begin{tabularx}{\linewidth}{@{}L{3.9cm} L{1.2cm} L{1.9cm} R{1.5cm} R{1.5cm} R{1.7cm} R{1.2cm}@{}}
+\rowcolor{lau}\hdr{Run id} & \hdr{Status} & \hdr{Cutoff} & \hdr{Extracted} & \hdr{Loaded} & \hdr{Quarantined} & \hdr{Seconds}\\
+\input{../report/generated/runlog}\\
+\end{tabularx}
+\vspace{1.5mm}
+{\scriptsize\color{mute} The bottom row is an early slice (cutoff 2016-12-02); the \code{failed} row is a run that failed and was still logged. Quarantined counts items that left the fact table, so it reads 0 before 2026-12-03 and 7 afterwards \dec{D23}.}
+\end{frame}
+
+\begin{frame}[t]{B8 \textbar\ Quarantine rules and what they catch today}
+\speaker{}
+\slidetable
+\begin{tabularx}{\linewidth}{@{}L{4.4cm} Y L{1.7cm} L{3.0cm}@{}}
+\rowcolor{lau}\hdr{Reason} & \hdr{Rule} & \hdr{Rows now} & \hdr{Action}\\
+\code{date\_delivered\_on\_undelivered\_status} & status is not delivered yet a delivery date exists & \QuarOrders{} orders & quarantined, excluded from the fact\\
+\code{delivered\_before\_purchase} & delivery earlier than the purchase & 0 & quarantined\\
+\code{estimated\_before\_purchase} & promised date earlier than the purchase & 0 & quarantined\\
+\code{negative\_price} / \code{negative\_freight\_value} & an amount below zero & 0 & quarantined\\
+\code{delivered\_status\_without\_date} & status delivered, no delivery date & \DeliveredNoDate{} orders & kept; the warn test fires\\
+\end{tabularx}
+\vspace{3.5mm}
+{\scriptsize\color{mute} The \QuarOrders{} quarantined orders carry \QuarItems{} items, so \FlowCheck. The rules for the zero rows stay so a future extraction that does hit one is caught instead of passed through.}
+\end{frame}
+
+\begin{frame}[t]{B9 \textbar\ Categories: who contributes, who runs latest}
+\speaker{}
+\slidetable
+\begin{tabularx}{\linewidth}{@{}L{4.2cm} R{1.2cm} R{1.0cm} R{1.0cm} R{2.0cm} Y@{}}
+\rowcolor{lau}\hdr{Largest contributors} & \hdr{Items} & \hdr{Late} & \hdr{Rate \%} & \hdr{95\% interval} & \hdr{Share \%}\\
+\input{../report/generated/cat_by_count}\\
+\end{tabularx}
+\vspace{1.5mm}
+\slidetable
+\begin{tabularx}{\linewidth}{@{}L{4.2cm} R{1.2cm} R{1.0cm} R{1.0cm} R{2.0cm} Y@{}}
+\rowcolor{lau}\hdr{Highest late rate} & \hdr{Items} & \hdr{Late} & \hdr{Rate \%} & \hdr{95\% interval} & \\
+\input{../report/generated/cat_by_rate}\\
+\end{tabularx}
+\end{frame}
+
+\begin{frame}[t]{B10 \textbar\ Region by holiday, seller and customer side}
+\speaker{}
+\slidetable
+\begin{tabularx}{\linewidth}{@{}L{2.3cm} R{1.5cm} R{2.7cm} R{1.5cm} R{2.7cm} Y@{}}
+\rowcolor{lau}\hdr{Seller region} & \hdr{Normal} & \hdr{Late \% [95\%]} & \hdr{Holiday} & \hdr{Late \% [95\%]} & \hdr{$p$}\\
+\input{../report/generated/region_seller}\\
+\end{tabularx}
+\vspace{1.5mm}
+\slidetable
+\begin{tabularx}{\linewidth}{@{}L{2.3cm} R{1.5cm} R{2.7cm} R{1.5cm} R{2.7cm} Y@{}}
+\rowcolor{lau}\hdr{Customer region} & \hdr{Normal} & \hdr{Late \% [95\%]} & \hdr{Holiday} & \hdr{Late \% [95\%]} & \hdr{$p$}\\
+\input{../report/generated/region_customer}\\
+\end{tabularx}
+\vspace{1mm}
+{\scriptsize\color{mute} Items per period. $\dagger$: fewer than 100 holiday items, descriptive only. $p$: two-proportion test per row, uncorrected, and optimistic because items of one order are not independent; the order-level test is on slide 12.}
+\end{frame}
+
+\begin{frame}[t]{B11 \textbar\ Design decisions we would defend}
+\speaker{}
+\slidetable
+\begin{tabularx}{\linewidth}{@{}L{1.0cm} L{4.6cm} Y@{}}
+\rowcolor{lau}\hdr{Id} & \hdr{Decision} & \hdr{Why}\\
+D3 & Fact grain is one order item & payments are per order and would fan the fact out\\
+D6 & Simulate the feed with a moving cutoff & Olist is a static dump\\
+D7 & DuckDB only, one file & nothing to install or keep in sync between two machines\\
+D9 & Late means delivered after the promised date & it is what the customer was promised\\
+D15 & Customers keyed on \code{customer\_unique\_id} & a deterministic pick, not a join back to orders\\
+D16 & Category fallback chain & English, then Portuguese, then unknown, so no item drops out\\
+D20 & Raw schema, watermark table, moving cutoff & the dbt models must read the incremental slice\\
+D21 & Snapshot with check strategy, backdated first version & dbt stamps wall-clock time, not 2016 to 2018\\
+D23 & Real quarantine logic & \code{rows\_quarantined} counts items that left the fact\\
+\end{tabularx}
+\vspace{1mm}
+{\scriptsize\color{mute} All \DecisionsTotal{} decisions are dated entries in \code{docs/decisions.md} with context, rationale, rejected alternatives and consequences.}
+\end{frame}
+
+\begin{frame}[t]{B12 \textbar\ Who did what}
+\speaker{}
+\slidetable
+\begin{tabularx}{\linewidth}{@{}L{2.0cm} Y Y@{}}
+\rowcolor{lau}\hdr{Area} & \hdr{Christ Trad} & \hdr{Adam Dandan}\\
+Extraction & incremental watermark, overlap and cutoff; \code{raw} schema; reconcile & holidays and FX extractors and DuckDB loaders\\
+Transform & staging and silver for orders and items, base \code{dim\_date}, first fact, \code{is\_late} rules & products, customers, sellers, region seed, FX and holiday models, all fact keys, SCD2 snapshot\\
+Quality & \PytestTotal{} pytest tests; dbt tests on orders and items & quarantine tables; dbt tests on his own models\\
+Operations & \code{run\_pipeline.py} core, \code{run\_log}, GitHub Actions, idempotency proof for the order path & snapshot and API steps, proof extended to every table, secret, first cloud run\\
+Dashboard, docs & chart 1, the LaTeX report and its data script, these slides & charts 2 and 3 with callbacks, both diagrams, Word draft\\
+Commits & \CommitsChrist & \CommitsAdam, plus \MergesOwner{} merges by the repository owner account\\
+\end{tabularx}
+\end{frame}
+
+\begin{frame}[t,fragile]{B13 \textbar\ Reproduce it from a fresh clone}
+\speaker{}
+\begin{tcolorbox}[enhanced,colback=zebra,colframe=rule,boxrule=0.6pt,arc=2pt,left=1mm,right=1mm,top=1.5mm,bottom=1.5mm]
+\begin{lstlisting}[style=term]
+pip install -r requirements.txt
+cp .env.example .env                  # add your own KAGGLE_API_TOKEN
+python run_pipeline.py                # extract, dbt, test, load; one log, one run_log row
+python dashboard/app.py               # the Dash app
+python run_pipeline.py --no-advance   # same cutoff again: changes nothing
+python scripts/prove_idempotency.py   # runs both modes, compares every table
+python -m pytest                      # unit tests
+python scripts/build_report.py        # rebuild the report and appendix
+python scripts/build_slides.py        # rebuild these slides
+\end{lstlisting}
+\end{tcolorbox}
+\vspace{1.5mm}
+{\footnotesize Repository \code{github.com/A-D54/dsc620-late-deliveries}, tag \code{v1.0}. The data folder is rebuilt by the first run; the README has the manual Olist fallback.}
+\end{frame}
+
+\begin{frame}[t]{B14 \textbar\ Idempotency proof: run 1 against run 2, table by table}
+\speaker{}
+\fontsize{6.9}{8}\selectfont\renewcommand{\arraystretch}{1.02}\setlength{\tabcolsep}{3pt}\rowcolors{2}{zebra}{white}
+\begin{tabularx}{\linewidth}{@{}Y R{1.8cm} R{1.8cm} C{1.6cm}@{}}
+\rowcolor{lau}\hdr{Table} & \hdr{Run 1 rows} & \hdr{Run 2 rows} & \hdr{Same content}\\
+\input{../report/generated/idempotency}\\
+\end{tabularx}
+\end{frame}
+
+\end{document}
