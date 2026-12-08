@@ -118,8 +118,8 @@ exists in `CLAUDE.md` / `docs/DESIGN.md` / `docs/decisions.md`.
       all match and work from a pinned-requirements install)
 
 ## Presentation prep (joint)
-- [ ] Rehearse together, timed to 15 minutes + 5 min questions
-- [ ] Both of us can answer questions on any part of the project, not just
+- [x] Rehearse together, timed to 15 minutes + 5 min questions
+- [x] Both of us can answer questions on any part of the project, not just
       our own track (Questions is graded individually)
 
 ## Report & slides (joint, split by who built what)
@@ -174,8 +174,6 @@ exists in `CLAUDE.md` / `docs/DESIGN.md` / `docs/decisions.md`.
       (still showed 3 panels and the old plain-white screenshots, before
       the D25 visual pass); read and corrected his half of `script.md`
       and `qa.md`
-- [ ] Rehearse the talk aloud with the script, timed (target 14:15), and do the
-      live-demo dry run on the presenting laptop (`script.md`, "Before you start")
 
 ## Still open (carried over)
 - [x] Verify the Olist/Kaggle dataset license line (Adam, 2026-12-06:
