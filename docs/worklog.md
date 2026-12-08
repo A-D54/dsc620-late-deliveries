@@ -881,9 +881,29 @@ that one slide its own plain text box for the title instead of the
 placeholder. Re-rendered and re-checked both fixed slides before
 committing; the rest were already clean.
 
-Still open: the GitHub Actions failure the other of us flagged today (no
-error text seen yet, nothing to fix blind); rehearsal; the final
-`scripts/report_data.py`/`build_report.py` regenerate right before `v1.0`
-moves, so the report's commit-count figures include today's commits (the
-macro is computed live from `git log`, so this is just a re-run, not a
-manual edit); then moving `v1.0` once, last.
+Regenerated the report right after the slides commit so its commit-count
+figures (computed live from `git log`, never hardcoded) include today's
+work: 76 commits total. One harmless side effect, a tie-break reorder of
+two sellers with identical late-item counts in the top-10 table.
+
+Got the actual GitHub Actions error (a screenshot of the failed run):
+`tests/test_dashboard.py` fails to collect with
+`duckdb.IOException: database does not exist`. Root cause: the workflow
+ran its "Unit tests" step before "Restore the warehouse from the last
+run" and "Run the pipeline", so `data/warehouse.duckdb` did not exist
+yet at that point in the job. This was already backwards relative to the
+README's own documented order (`run_pipeline.py` before `pytest`); it had
+not surfaced before because no earlier test file imported
+`dashboard.app`, and that import now matters because `app.layout =
+build_layout` at `dashboard/app.py:566` makes Dash call `build_layout()`
+immediately to validate it (it's not deferred just because a callable
+was assigned), and `build_layout()` queries the warehouse right away for
+the KPI row and all four panels. Fixed by moving the "Unit tests" step
+in `.github/workflows/pipeline.yml` to after the warehouse is restored
+and the pipeline has run, matching the README's order. Confirmed
+locally: `pytest -q` passes (21/21) with a warehouse present. Not
+re-pushed to trigger a real GitHub run yet.
+
+Still open: pushing this fix and confirming a real green run on GitHub;
+rehearsal; then moving `v1.0` once, last, after everything above is on
+`master`.
