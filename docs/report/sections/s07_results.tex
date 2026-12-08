@@ -2,10 +2,11 @@
 \label{sec:results}
 \begin{figure}[H]
 \centering
-\begin{subfigure}{0.325\linewidth}\includegraphics[width=\linewidth]{dashboard_1.png}\caption{Late rate by month}\end{subfigure}\hfill
-\begin{subfigure}{0.325\linewidth}\includegraphics[width=\linewidth]{dashboard_2.png}\caption{By category, sortable (callback)}\end{subfigure}\hfill
-\begin{subfigure}{0.325\linewidth}\includegraphics[width=\linewidth]{dashboard_3.png}\caption{By region and holiday (callback)}\end{subfigure}
-\caption{The Dash application, three charts and two callbacks, reading only the gold schema (\code{python dashboard/app.py}). Full-size screenshots are in the appendix and in \code{docs/screenshots/}. The figures below redraw the same data in vector form, with confidence intervals.}
+\begin{subfigure}{0.24\linewidth}\includegraphics[width=\linewidth]{dashboard_1.png}\caption{Late rate by month}\end{subfigure}\hfill
+\begin{subfigure}{0.24\linewidth}\includegraphics[width=\linewidth]{dashboard_2.png}\caption{By category, sortable (callback)}\end{subfigure}\hfill
+\begin{subfigure}{0.24\linewidth}\includegraphics[width=\linewidth]{dashboard_3.png}\caption{By region and holiday (callback)}\end{subfigure}\hfill
+\begin{subfigure}{0.24\linewidth}\includegraphics[width=\linewidth]{dashboard_4.png}\caption{Seller history, a bonus 4th panel (callback)}\end{subfigure}
+\caption{The Dash application: the three required charts and two callbacks, plus a fourth panel reading the History extension interactively (section 6), reading only the gold schema (\code{python dashboard/app.py}). Full-size screenshots are in the appendix and in \code{docs/screenshots/}. The figures below redraw the same data in vector form, with confidence intervals.}
 \end{figure}
 
 Of \Delivered{} delivered items, \Late{} were late: \textbf{\LateRate\%} (95\% Wilson interval \LateRateLo--\LateRateHi\%). A late item arrived a median of \MedianDaysLate{} days after the promised date (mean \MeanDaysLate{}).

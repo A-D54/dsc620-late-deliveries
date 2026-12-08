@@ -43,6 +43,11 @@
 \includegraphics[width=0.92\linewidth]{dashboard_3.png}
 \caption{Chart 3, late rate by region for holiday and non-holiday purchase dates, by seller or by customer region (callback).}
 \end{figure}
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\linewidth]{dashboard_4.png}
+\caption{A fourth panel, beyond the three required: seller reliability over time, the History extension made interactive. Pick any of the 734 sellers with recorded tier history and see their rolling on-time rate and tier version by version (callback). The x-axis is the seller's own delivered-order count, not a calendar date, for the same reason section 6 gives: \code{dbt\_valid\_from} is wall-clock snapshot time, not simulated business time.}
+\end{figure}
 
 \Needspace{11cm}
 \section{Model lineage}
