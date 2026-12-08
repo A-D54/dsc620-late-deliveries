@@ -309,6 +309,29 @@ for t in ["Good", "Average", "Poor", "Unrated"]:
     M[f"Tier{t}"] = num(tier_n.get(t, 0))
 M["RealSellers"] = num(sum(tier_n.values()))
 
+multi_versions = one(
+    "select count(*) from (select seller_id from gold.dim_seller_history "
+    "group by seller_id having count(*) > 1)"
+)
+M["SellerMultiVersions"] = num(multi_versions)
+M["SellerMultiVersionsPct"] = pct(100 * multi_versions / sum(tier_n.values()), 0)
+M["SellerVersionRows"] = num(one("select count(*) from gold.dim_seller_history"))
+top_seller_id, top_seller_n = q(
+    "select seller_id, count(*) c from gold.dim_seller_history "
+    "group by seller_id order by c desc, seller_id limit 1"
+)[0]
+M["TopHistorySeller"] = tt(top_seller_id[:8])
+M["TopHistoryVersions"] = str(top_seller_n)
+top_sequence = [
+    r[0]
+    for r in q(
+        "select on_time_tier from gold.dim_seller_history where seller_id = ? "
+        "order by dbt_valid_from",
+        [top_seller_id],
+    )
+]
+M["TopHistorySequence"] = " $\\to$ ".join(esc(t) for t in top_sequence)
+
 
 # ------------------------------------------------------- joins with checks
 def count_sql(sql):

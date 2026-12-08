@@ -560,3 +560,85 @@ holiday_name)` had no `order by`, so two runs over identical input could
 serialize the same set of names in a different order and hash differently.
 Added `order by holiday_name` inside the aggregate; re-ran the proof,
 every table including the two new quarantine tables matches across two runs.
+
+## D24. Build the canonical warehouse day by day, not with --full
+Date: 2026-12-08 | Status: Accepted
+Context: Every prior build (including the one the submitted report's numbers
+and `v1.0` came from) used `run_pipeline.py --full`, which jumps the cutoff
+straight to the last order in one run. The dbt snapshot that drives the
+History extension only ever got one chance to observe each seller's tier,
+so every seller ended up with exactly one `dim_seller` version. Section 6
+and the Limitations table said this plainly: the point-in-time join is
+tested but has never actually been exercised against a real change.
+Decision: rebuilt the warehouse from scratch using the pipeline the way
+`run_pipeline.py` is actually meant to run, one simulated day at a time
+(the default `--advance-days 30`, no `--full`), 25 runs to reach the same
+final cutoff. Kept everything else identical: same CSVs, same APIs, same
+code. Confirmed first that this does not change any of the data itself:
+every table except `dim_seller`/`dim_seller_history` matches the `--full`
+build exactly (`raw.orders` 99,441, `fact_order_item` 112,643, 6
+quarantined orders, all identical). `dim_seller` goes from 3,096 rows
+(one version per seller) to 4,437, because 734 of 3,095 real sellers
+(24%) now carry genuine tier history, up to 10 versions for one seller.
+Re-ran the full idempotency proof against this build (still IDEMPOTENT,
+19 tables including the new `dim_seller` count) and the full dbt/pytest
+suite (still 121 dbt checks pass + 1 real warn, 19/19 pytest), then
+regenerated the report (`scripts/report_data.py`, `scripts/build_report.py`)
+and hand-edited the two places that stated the old limitation as fact
+(section 6's "what this data shows" box, the Limitations table's seller
+history row), since that claim is prose, not a generated number.
+Rationale: `--full` is a legitimate way to catch a warehouse up quickly
+(useful for a fast local check, and what `prove_idempotency.py` still uses
+to get to a known state before testing re-runnability), but it is not how
+the pipeline is meant to run in production: the whole point of the
+simulated cutoff (D6, D20) is daily arrival. Building it the intended way
+once and finding real, reproducible history on the second run justified
+making this the standard way to build the canonical local warehouse going
+forward, not a one-off demo trick.
+Alternatives rejected: leaving the limitation as written and only
+demonstrating the richer history live in a separate, throwaway warehouse;
+rejected because the finding is fully reproducible (anyone can get the
+same 734/3,095 by running the same way) and directly closes a limitation
+the report itself named, so it belongs in the submitted report, not kept
+out of it.
+Consequences: `docs/report.pdf`/`docs/report_appendix.pdf` regenerated;
+`docs/proof/idempotency_run.txt` regenerated against this build.
+`data/warehouse.duckdb` itself is still never committed (gitignored, as
+always); the prior `--full`-built warehouse is kept locally as
+`data/warehouse.duckdb.submitted-backup` in case anything needs
+reverting, but no commit depends on it. `v1.0` needs moving to whatever
+commit includes this update plus the dashboard work and the slides,
+once, as the very last step before the deadline, not before.
+
+## D25. A fourth dashboard panel for the History extension, keyed on order count
+Date: 2026-12-08 | Status: Accepted
+Context: The dashboard satisfied the rubric (3 charts, 2 callbacks) but had
+no view at all for the History/SCD2 extension, the bonus extension, despite
+D24 now giving it real data to show. Separately, the dashboard's look (plain
+white page, inline styles) did not match the effort put into the rest of
+the project.
+Decision: added a visual pass (a card layout, a KPI summary row, a proper
+font, in `dashboard/assets/style.css`, Dash's own mechanism for
+project-local CSS) and a fourth, genuinely new panel: "Seller reliability
+over time." It reads `gold.dim_seller_history` directly, lists every
+seller with more than one version (734, sorted by version count) in a
+dropdown, and plots that seller's rolling on-time rate and tier at each
+version. The x-axis is the seller's own delivered-order count
+(`orders_so_far`), not a date or a version index.
+Rationale: `dbt_valid_from`/`dbt_valid_to` are wall-clock snapshot
+timestamps, not simulated business time (D21), so plotting against them
+would be actively misleading, the same reason the report's own seller-history
+example (D24) describes versions by sequence and order count rather than by
+date. `orders_so_far` is the actual quantity the tier is banded from, so
+it is the one honest x-axis available. This is additional to the three
+required charts, not a replacement for any of them.
+Alternatives rejected: a version index (1, 2, 3...) on the x-axis instead of
+order count; rejected because two sellers' version 3 are not comparable
+events (one might be their 6th delivered order, another their 60th), while
+`orders_so_far` is at least comparable in what it measures, if not in scale.
+Consequences: 2 new pytest tests (`seller_history_options`,
+`seller_history_figure`), 21 total. `docs/screenshots/dashboard_*.png` and
+the report's dashboard figures still reflect the old plain styling and do
+not show this panel; no tool available on this machine right now can save
+a browser screenshot to disk, so this needs a manual recapture before the
+report/README are visually in sync with the live app again.
