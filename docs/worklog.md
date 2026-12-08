@@ -758,3 +758,71 @@ earlier pass.
 **Next:** slides, then rehearse. The repo itself is ready to demo live right
 now: `python run_pipeline.py` for the full extract-transform-test cycle,
 `python dashboard/app.py` for the result.
+
+## 2026-12-08 (later), update by Adam: real seller history, report updated
+
+Rebuilt the warehouse day by day instead of `--full` (see D24): 734 of
+3,095 sellers now carry genuine `dim_seller` history (4,437 rows, up from
+3,096), up to 10 versions for one seller. Confirmed nothing else changed
+(everything but `dim_seller`/`dim_seller_history` matches the old `--full`
+build row for row) and re-ran the full idempotency proof and dbt/pytest
+suite against this build: still clean.
+
+This machine had no LaTeX distribution, so installed MiKTeX via winget to
+rebuild the report at all. One real snag: `latexmk` sometimes reported
+"all targets up to date" and skipped recompiling even after
+`scripts/report_data.py` changed the generated numbers, for reasons not
+fully tracked down (possibly its dependency cache not picking up
+file-content changes within the same second). Forcing it with `latexmk -g`
+reliably recompiles; worth remembering if this happens again.
+
+Updated section 6 ("what this data shows") and the Limitations table's
+seller-history row in `docs/report/sections/`, since they stated the old
+one-version-per-seller limitation as fact; that is prose, not a generated
+number, so regenerating alone would not have fixed it. Also updated the
+tier table's caption in Results to say it now reads the tier as of each
+order, not just the final one. Regenerated both PDFs (still 11 and 6
+pages) and `docs/proof/idempotency_run.txt`. The original `--full`-built
+warehouse is kept locally as `data/warehouse.duckdb.submitted-backup`,
+not committed, in case of a revert.
+
+Next: dashboard visual/interactive pass, then move `v1.0` once, as the
+very last step, after the dashboard work and slides are both in.
+
+## 2026-12-08 (later still), update by Adam: dashboard visual and interactive pass
+
+See D25. Added `dashboard/assets/style.css` (Dash auto-loads anything in
+`assets/`): a gradient header, card containers with shadows, a Google Font
+(Inter), and a KPI row (delivered items, overall late rate, sellers
+tracked, sellers with real tier history). Also added a fourth panel,
+"Seller reliability over time": a dropdown of every seller with recorded
+history (734, sorted by version count) and a chart of their rolling
+on-time rate and tier, version by version, x-axis = delivered orders so
+far rather than a date, since `dbt_valid_from` is wall-clock time, not a
+simulated business date (same reasoning as D21).
+
+Checked it in the browser: the page had a real rendering gap at first
+(screenshots at any nonzero scroll position came back blank, confirmed
+via computed styles that the DOM/CSS were actually fine, so it was the
+preview tool's screenshot-after-scroll path, not the app); worked around
+it by resizing the viewport tall enough to fit the whole page in one
+shot instead of scrolling. Clicked through both existing toggles (category
+sort, region) and the new seller dropdown; all three callbacks update
+correctly. Added 2 pytest tests for the new chart functions (21 total).
+
+Also found two stray `python dashboard/app.py` processes still holding
+port 8050 from earlier in the session (one via the venv, one via the
+system Python), which blocked starting a fresh preview; killed both to
+free the port. One was most likely a leftover from testing earlier in
+this session, not a background task either of us is still using.
+
+Could not retake `docs/screenshots/dashboard_*.png` against the new look:
+the in-app preview browser can view pages but not export files, and
+Claude in Chrome was not connected in this session to use as a fallback.
+Those screenshots, and the ones embedded in the report, still show the
+old plain-white design. Needs a manual recapture (run
+`python dashboard/app.py`, screenshot each panel, save over the existing
+files) before they are back in sync with the live app.
+
+Still open: slides, rehearsal, the dashboard screenshots above, and then
+moving `v1.0` once, last, after all of that.

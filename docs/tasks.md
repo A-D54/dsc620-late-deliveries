@@ -144,6 +144,20 @@ exists in `CLAUDE.md` / `docs/DESIGN.md` / `docs/decisions.md`.
 - [x] Pin `requirements.txt` (Christ, 2026-12-08): runtime packages pinned to
       the versions in use (appendix, section H); authoring-only packages moved
       to `requirements-dev.txt`
+- [x] Real seller tier history, and the report updated to match (Adam,
+      2026-12-08, see D24): rebuilt the canonical warehouse day by day
+      instead of `--full`; 734 of 3,095 sellers now carry genuine
+      `dim_seller` history. Section 6 and the Limitations table no longer
+      state the old one-version limitation as fact; both PDFs and
+      `docs/proof/idempotency_run.txt` regenerated
+- [x] Dashboard visual and interactive pass (Adam, 2026-12-08): card layout,
+      a KPI row, Google Font, and a genuinely new 4th panel, "Seller
+      reliability over time", an interactive view of the History
+      extension (pick a seller with recorded tier changes, see their
+      rolling on-time rate and tier version by version). 2 new pytest
+      tests, 21 total. Still needed: retake `docs/screenshots/dashboard_*.png`
+      against the new design (no way to save a screenshot to disk from
+      this machine right now; needs a manual capture)
 - [ ] Slides (joint)
 
 ## Still open (carried over)
