@@ -1,10 +1,13 @@
 """Dash app: answers the late-deliveries question from the warehouse.
 
-Three charts:
+Four panels:
 1. Late rate by purchase month.
 2. Late rate by product category, sortable by rate or by volume (callback).
 3. Late rate by region, holiday vs. non-holiday purchase dates, with a
    choice of seller region or customer region (callback).
+4. Seller reliability over time: the History/SCD2 extension, interactive.
+   Pick a seller with recorded tier changes and see their rolling on-time
+   rate and on_time_tier version by version (callback).
 
 Run with: python dashboard/app.py
 """
@@ -18,15 +21,19 @@ from dash import Dash, Input, Output, dcc, html
 
 DB_PATH = Path(__file__).resolve().parents[1] / "data" / "warehouse.duckdb"
 
-SURFACE = "#fcfcfb"
-INK = "#0b0b0b"
+SURFACE = "#ffffff"
+INK = "#15140f"
 INK_SECONDARY = "#52514e"
 INK_MUTED = "#898781"
-GRID = "#e1e0d9"
-BASELINE = "#c3c2b7"
+GRID = "#eeede7"
+BASELINE = "#d7d5cb"
 SERIES_1 = "#2a78d6"
 SERIES_2 = "#d6762a"
-FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif'
+GOOD = "#2f8f5b"
+AVERAGE = "#d6a72a"
+POOR = "#c24b4b"
+TIER_COLOR = {"Good": GOOD, "Average": AVERAGE, "Poor": POOR, "Unrated": INK_MUTED}
+FONT = '"Inter", system-ui, -apple-system, "Segoe UI", sans-serif'
 
 MIN_ITEMS_PER_MONTH = 100  # the first and last months have a handful of items, which would plot as 0% or 100%
 MIN_ITEMS_PER_CATEGORY = (
@@ -100,6 +107,113 @@ def load_late_rate_by_region() -> pd.DataFrame:
     finally:
         con.close()
     return df
+
+
+KPI_SQL = """
+    select
+        count(*) filter (where f.is_delivered) as delivered_items,
+        count(*) filter (where f.is_late) as late_items,
+        (select count(distinct seller_id) from gold.dim_seller where seller_id <> '-1') as sellers,
+        (
+            select count(*) from (
+                select seller_id from gold.dim_seller_history
+                group by seller_id having count(*) > 1
+            )
+        ) as sellers_with_history
+    from gold.fact_order_item f
+"""
+
+
+def load_kpis() -> dict:
+    con = duckdb.connect(str(DB_PATH), read_only=True)
+    try:
+        row = con.execute(KPI_SQL).fetchone()
+    finally:
+        con.close()
+    delivered, late, sellers, sellers_with_history = row
+    return {
+        "delivered_items": delivered,
+        "late_rate": late / delivered,
+        "sellers": sellers,
+        "sellers_with_history": sellers_with_history,
+    }
+
+
+SELLER_HISTORY_SQL = """
+    select
+        seller_id,
+        on_time_tier,
+        orders_so_far,
+        rolling_on_time_rate,
+        row_number() over (partition by seller_id order by dbt_valid_from) as version
+    from gold.dim_seller_history
+    qualify count(*) over (partition by seller_id) > 1
+    order by seller_id, version
+"""
+
+
+def load_seller_history() -> pd.DataFrame:
+    con = duckdb.connect(str(DB_PATH), read_only=True)
+    try:
+        df = con.execute(SELLER_HISTORY_SQL).df()
+    finally:
+        con.close()
+    return df
+
+
+def seller_history_options(df: pd.DataFrame) -> list:
+    counts = df.groupby("seller_id")["version"].max().sort_values(ascending=False)
+    return [
+        {"label": f"{sid[:8]}  ({n} tier versions)", "value": sid}
+        for sid, n in counts.items()
+    ]
+
+
+def seller_history_figure(df: pd.DataFrame, seller_id: str) -> go.Figure:
+    one = df[df["seller_id"] == seller_id].sort_values("version")
+    colors = [TIER_COLOR.get(t, INK_MUTED) for t in one["on_time_tier"]]
+    fig = go.Figure()
+    fig.add_hline(y=90, line=dict(color=GOOD, width=1, dash="dot"), opacity=0.5)
+    fig.add_hline(y=75, line=dict(color=AVERAGE, width=1, dash="dot"), opacity=0.5)
+    fig.add_trace(
+        go.Scatter(
+            x=one["orders_so_far"],
+            y=one["rolling_on_time_rate"] * 100,
+            mode="lines+markers",
+            line=dict(color=INK_MUTED, width=2),
+            marker=dict(size=11, color=colors, line=dict(color=SURFACE, width=1.5)),
+            customdata=one[["on_time_tier", "version"]],
+            hovertemplate=(
+                "Version %{customdata[1]}: <b>%{customdata[0]}</b><br>"
+                "%{x:,} delivered orders so far<br>"
+                "Rolling on-time rate: %{y:.1f}%"
+                "<extra></extra>"
+            ),
+        )
+    )
+    fig.update_layout(
+        paper_bgcolor=SURFACE,
+        plot_bgcolor=SURFACE,
+        font=dict(family=FONT, color=INK_SECONDARY, size=13),
+        margin=dict(l=56, r=24, t=16, b=48),
+        showlegend=False,
+        hoverlabel=dict(bgcolor=SURFACE, font=dict(family=FONT, color=INK)),
+        xaxis=dict(
+            title="Delivered orders so far (not a calendar date)",
+            showgrid=False,
+            linecolor=BASELINE,
+            tickfont=dict(color=INK_MUTED),
+        ),
+        yaxis=dict(
+            title="Rolling on-time rate",
+            ticksuffix="%",
+            range=[0, 102],
+            gridcolor=GRID,
+            zeroline=False,
+            tickfont=dict(color=INK_MUTED),
+        ),
+    )
+    return fig
 
 
 def aggregate_region_holiday(df: pd.DataFrame, region_col: str) -> pd.DataFrame:
@@ -274,35 +388,78 @@ def monthly_table(df: pd.DataFrame) -> html.Table:
     )
 
 
-def section(title: str, body: str, children: list) -> html.Div:
+def section(title: str, body: str, children: list, tag: str | None = None) -> html.Div:
+    header = []
+    if tag:
+        header.append(html.Span(tag, className=f"card-tag{' history' if tag == 'History extension' else ''}"))
     return html.Div(
         [
-            html.H2(
-                title, style={"color": INK, "fontSize": "17px", "margin": "0 0 4px"}
-            ),
-            html.P(body, style={"color": INK_SECONDARY, "margin": "0 0 16px"}),
+            *header,
+            html.H2(title),
+            html.P(body, className="card-body"),
             *children,
         ],
-        style={"marginTop": "32px"},
+        className="card",
     )
+
+
+def kpi_card(label: str, value: str, sub: str = "") -> html.Div:
+    children = [
+        html.P(label, className="kpi-label"),
+        html.P(value, className="kpi-value"),
+    ]
+    if sub:
+        children.append(html.P(sub, className="kpi-sub"))
+    return html.Div(children, className="kpi-card")
 
 
 def build_layout() -> html.Div:
     monthly_df = load_late_rate_by_month()
     category_df = load_late_rate_by_category()
     region_df = load_late_rate_by_region()
+    history_df = load_seller_history()
+    kpis = load_kpis()
+    history_options = seller_history_options(history_df)
+    default_seller = history_options[0]["value"]
 
     return html.Div(
         [
-            html.H1(
-                "Late deliveries",
-                style={"color": INK, "fontSize": "24px", "margin": "0 0 4px"},
+            html.Div(
+                [
+                    html.H1("Late deliveries"),
+                    html.P(
+                        "Which product categories, sellers and regions cause the "
+                        "most late deliveries, and do public holidays make it "
+                        "worse? Undelivered orders are left out of every chart "
+                        "below, since lateness is unknown for them."
+                    ),
+                ],
+                className="hero",
             ),
-            html.P(
-                "Which product categories, sellers and regions cause the most late "
-                "deliveries, and do public holidays make it worse? Undelivered orders "
-                "are left out of every chart below, since lateness is unknown for them.",
-                style={"color": INK_SECONDARY, "margin": "0 0 8px"},
+            html.Div(
+                [
+                    kpi_card(
+                        "Delivered items",
+                        f"{kpis['delivered_items']:,}",
+                        "across the full order history",
+                    ),
+                    kpi_card(
+                        "Late rate",
+                        f"{kpis['late_rate']:.1%}",
+                        "of delivered items arrived late",
+                    ),
+                    kpi_card(
+                        "Sellers tracked",
+                        f"{kpis['sellers']:,}",
+                        "with a real on-time tier",
+                    ),
+                    kpi_card(
+                        "Sellers with real tier history",
+                        f"{kpis['sellers_with_history']:,}",
+                        "caught a tier change (SCD2)",
+                    ),
+                ],
+                className="kpi-row",
             ),
             section(
                 "Late rate by purchase month",
@@ -375,16 +532,33 @@ def build_layout() -> html.Div:
                     ),
                 ],
             ),
+            section(
+                "Seller reliability over time",
+                "Every version dbt's snapshot ever recorded for this seller's "
+                "on_time_tier, in the order it was captured. The x-axis is the "
+                "seller's own delivered-order count, not a calendar date, since "
+                "the point-in-time join keys off orders, not wall-clock time.",
+                [
+                    dcc.Dropdown(
+                        id="seller-history-picker",
+                        options=history_options,
+                        value=default_seller,
+                        clearable=False,
+                        style={"marginBottom": "12px", "maxWidth": "420px"},
+                    ),
+                    dcc.Graph(
+                        id="seller-history-chart",
+                        figure=seller_history_figure(history_df, default_seller),
+                        config={"displayModeBar": False},
+                    ),
+                ],
+                tag="History extension",
+            ),
             dcc.Store(id="category-data-store", data=category_df.to_dict("records")),
             dcc.Store(id="region-data-store", data=region_df.to_dict("records")),
+            dcc.Store(id="history-data-store", data=history_df.to_dict("records")),
         ],
-        style={
-            "fontFamily": FONT,
-            "backgroundColor": SURFACE,
-            "maxWidth": "960px",
-            "margin": "0 auto",
-            "padding": "24px",
-        },
+        className="app-shell",
     )
 
 
@@ -409,6 +583,15 @@ def update_category_chart(sort_by: str, data: list) -> go.Figure:
 def update_region_chart(region_col: str, data: list) -> go.Figure:
     df = pd.DataFrame.from_records(data)
     return region_holiday_figure(aggregate_region_holiday(df, region_col), region_col)
+
+
+@app.callback(
+    Output("seller-history-chart", "figure"),
+    Input("seller-history-picker", "value"),
+    Input("history-data-store", "data"),
+)
+def update_seller_history_chart(seller_id: str, data: list) -> go.Figure:
+    return seller_history_figure(pd.DataFrame.from_records(data), seller_id)
 
 
 if __name__ == "__main__":
