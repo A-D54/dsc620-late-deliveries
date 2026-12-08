@@ -77,14 +77,19 @@ Late rate by region, holiday vs. non-holiday purchase dates:
 
 ![Late rate by region, holiday vs non-holiday](docs/screenshots/dashboard_3.png)
 
+Seller reliability over time, the History extension, interactive (not one of
+the three required charts, a bonus fourth panel):
+
+![Seller reliability over time](docs/screenshots/dashboard_4.png)
+
 ## Repository layout
 
 ```
 ├── CLAUDE.md          standing design/engineering context
 ├── src/extract/        one module per source
-├── src/transform/       staging + joins (where not handled by dbt)
-├── src/quality/         data tests + quarantine
-├── src/load/            schema + idempotent loading
+├── src/transform/       empty, kept as a placeholder; see note below
+├── src/quality/         empty, kept as a placeholder; see note below
+├── src/load/            run_log + the row-count reconciliation check
 ├── dbt/                 dbt project: staging -> silver -> gold/{dimensions,facts},
 │                          plus seeds, snapshots, macros, YAML tests
 ├── dashboard/app.py     the Dash app
@@ -96,6 +101,15 @@ Late rate by region, holiday vs. non-holiday purchase dates:
     ├── slides.pdf            the presentation (source and speaker script in docs/slides/)
     └── slides/               slides.tex, script.md (who says what), qa.md (questions drill)
 ```
+
+`src/transform/` and `src/quality/` are empty on purpose, kept as `.gitkeep`
+placeholders matching the layout `CLAUDE.md` originally planned. Both jobs
+ended up fully inside the dbt project instead: transformation is
+`dbt/models/staging/` and `dbt/models/silver/`, and data quality is
+`dbt/models/quality/` (the two quarantine tables) plus the dbt tests
+themselves (severities: stop, warn, quarantine). The dbt extension
+(`CLAUDE.md` 3.9) absorbs the whole Transform and Test phases, so no
+hand-rolled Python was ever needed for either.
 
 ## Building the report
 

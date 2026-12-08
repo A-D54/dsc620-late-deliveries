@@ -1,0 +1,144 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+
+:root {
+  --surface: #fcfcfb;
+  --page-bg: #f1f0ec;
+  --card-bg: #ffffff;
+  --ink: #15140f;
+  --ink-secondary: #52514e;
+  --ink-muted: #898781;
+  --border: #e6e4dc;
+  --accent: #2a78d6;
+  --accent-2: #d6762a;
+  --good: #2f8f5b;
+  --average: #d6a72a;
+  --poor: #c24b4b;
+  --shadow: 0 1px 2px rgba(20, 20, 15, 0.04), 0 8px 24px -12px rgba(20, 20, 15, 0.12);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  background: var(--page-bg);
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  margin: 0;
+}
+
+.app-shell {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 24px 48px;
+}
+
+.hero {
+  background: linear-gradient(135deg, #15140f 0%, #2a3a4a 55%, #2a78d6 140%);
+  color: #fcfcfb;
+  padding: 36px 32px;
+  margin: 0 -24px 28px;
+  border-radius: 0 0 20px 20px;
+}
+
+.hero h1 {
+  margin: 0 0 8px;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.hero p {
+  margin: 0;
+  color: #d8dce0;
+  font-size: 14px;
+  max-width: 680px;
+  line-height: 1.5;
+}
+
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 28px;
+}
+
+.kpi-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px 18px;
+  box-shadow: var(--shadow);
+}
+
+.kpi-label {
+  font-size: 12px;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+
+.kpi-value {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 0;
+}
+
+.kpi-sub {
+  font-size: 12px;
+  color: var(--ink-muted);
+  margin: 4px 0 0;
+}
+
+.card {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 22px 24px 20px;
+  margin-bottom: 20px;
+  box-shadow: var(--shadow);
+  transition: box-shadow 0.15s ease;
+}
+
+.card:hover {
+  box-shadow: 0 2px 4px rgba(20, 20, 15, 0.05), 0 14px 32px -14px rgba(20, 20, 15, 0.18);
+}
+
+.card h2 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.card p.card-body {
+  margin: 0 0 14px;
+  color: var(--ink-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.card-tag {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent);
+  background: #e9f1fb;
+  border-radius: 999px;
+  padding: 3px 10px;
+  margin-bottom: 10px;
+}
+
+.card-tag.history {
+  color: #7a4fc9;
+  background: #f1ebfa;
+}
+
+/* dash core component overrides */
+.Select-control, div[class*="radio"] label, div[class*="Dropdown"] {
+  font-family: "Inter", sans-serif !important;
+}
+
+._dash-undo-redo { display: none; }

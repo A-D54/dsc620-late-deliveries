@@ -8,8 +8,8 @@ $ python run_pipeline.py --full
   dbt snapshot: 1 success
   dbt run: 23 success
   dbt test: 96 pass, 1 warn
-  run_log: wrote 20261207_205843_433024 (success)
-  pipeline run 20261207_205843_433024 finished: success
+  run_log: wrote 20261208_163156_ad5c42 (success)
+  pipeline run 20261208_163156_ad5c42 finished: success
 
 $ python run_pipeline.py --no-advance
   extract: cutoff 2018-10-17, window from 2018-10-10 17:30:18, watermark 2018-10-17 17:30:18 -> 2018-10-17 17:30:18
@@ -20,8 +20,8 @@ $ python run_pipeline.py --no-advance
   dbt snapshot: 1 success
   dbt run: 23 success
   dbt test: 96 pass, 1 warn
-  run_log: wrote 20261207_205956_a4171a (success)
-  pipeline run 20261207_205956_a4171a finished: success
+  run_log: wrote 20261208_163223_061706 (success)
+  pipeline run 20261208_163223_061706 finished: success
 
 table                              run 1 rows run 2 rows  same content
 raw.orders                             99,441     99,441  yes
@@ -39,7 +39,7 @@ gold.dim_date                             801        801  yes
 gold.dim_product                       32,952     32,952  yes
 gold.dim_customer                      96,097     96,097  yes
 gold.int_seller_on_time_tier            2,970      2,970  yes
-gold.dim_seller                         3,096      3,096  yes
+gold.dim_seller                         4,437      4,437  yes
 quality.quarantine_orders                   6          6  yes
 quality.quarantine_order_items              0          0  yes
 gold.fact_order_item                  112,643    112,643  yes

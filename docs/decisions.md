@@ -560,3 +560,165 @@ holiday_name)` had no `order by`, so two runs over identical input could
 serialize the same set of names in a different order and hash differently.
 Added `order by holiday_name` inside the aggregate; re-ran the proof,
 every table including the two new quarantine tables matches across two runs.
+
+## D24. Build the canonical warehouse day by day, not with --full
+Date: 2026-12-08 | Status: Accepted
+Context: Every prior build (including the one the submitted report's numbers
+and `v1.0` came from) used `run_pipeline.py --full`, which jumps the cutoff
+straight to the last order in one run. The dbt snapshot that drives the
+History extension only ever got one chance to observe each seller's tier,
+so every seller ended up with exactly one `dim_seller` version. Section 6
+and the Limitations table said this plainly: the point-in-time join is
+tested but has never actually been exercised against a real change.
+Decision: rebuilt the warehouse from scratch using the pipeline the way
+`run_pipeline.py` is actually meant to run, one simulated day at a time
+(the default `--advance-days 30`, no `--full`), 25 runs to reach the same
+final cutoff. Kept everything else identical: same CSVs, same APIs, same
+code. Confirmed first that this does not change any of the data itself:
+every table except `dim_seller`/`dim_seller_history` matches the `--full`
+build exactly (`raw.orders` 99,441, `fact_order_item` 112,643, 6
+quarantined orders, all identical). `dim_seller` goes from 3,096 rows
+(one version per seller) to 4,437, because 734 of 3,095 real sellers
+(24%) now carry genuine tier history, up to 10 versions for one seller.
+Re-ran the full idempotency proof against this build (still IDEMPOTENT,
+19 tables including the new `dim_seller` count) and the full dbt/pytest
+suite (still 121 dbt checks pass + 1 real warn, 19/19 pytest), then
+regenerated the report (`scripts/report_data.py`, `scripts/build_report.py`)
+and hand-edited the two places that stated the old limitation as fact
+(section 6's "what this data shows" box, the Limitations table's seller
+history row), since that claim is prose, not a generated number.
+Rationale: `--full` is a legitimate way to catch a warehouse up quickly
+(useful for a fast local check, and what `prove_idempotency.py` still uses
+to get to a known state before testing re-runnability), but it is not how
+the pipeline is meant to run in production: the whole point of the
+simulated cutoff (D6, D20) is daily arrival. Building it the intended way
+once and finding real, reproducible history on the second run justified
+making this the standard way to build the canonical local warehouse going
+forward, not a one-off demo trick.
+Alternatives rejected: leaving the limitation as written and only
+demonstrating the richer history live in a separate, throwaway warehouse;
+rejected because the finding is fully reproducible (anyone can get the
+same 734/3,095 by running the same way) and directly closes a limitation
+the report itself named, so it belongs in the submitted report, not kept
+out of it.
+Consequences: `docs/report.pdf`/`docs/report_appendix.pdf` regenerated;
+`docs/proof/idempotency_run.txt` regenerated against this build.
+`data/warehouse.duckdb` itself is still never committed (gitignored, as
+always); the prior `--full`-built warehouse is kept locally as
+`data/warehouse.duckdb.submitted-backup` in case anything needs
+reverting, but no commit depends on it. `v1.0` needs moving to whatever
+commit includes this update plus the dashboard work and the slides,
+once, as the very last step before the deadline, not before.
+
+## D25. A fourth dashboard panel for the History extension, keyed on order count
+Date: 2026-12-08 | Status: Accepted
+Context: The dashboard satisfied the rubric (3 charts, 2 callbacks) but had
+no view at all for the History/SCD2 extension, the bonus extension, despite
+D24 now giving it real data to show. Separately, the dashboard's look (plain
+white page, inline styles) did not match the effort put into the rest of
+the project.
+Decision: added a visual pass (a card layout, a KPI summary row, a proper
+font, in `dashboard/assets/style.css`, Dash's own mechanism for
+project-local CSS) and a fourth, genuinely new panel: "Seller reliability
+over time." It reads `gold.dim_seller_history` directly, lists every
+seller with more than one version (734, sorted by version count) in a
+dropdown, and plots that seller's rolling on-time rate and tier at each
+version. The x-axis is the seller's own delivered-order count
+(`orders_so_far`), not a date or a version index.
+Rationale: `dbt_valid_from`/`dbt_valid_to` are wall-clock snapshot
+timestamps, not simulated business time (D21), so plotting against them
+would be actively misleading, the same reason the report's own seller-history
+example (D24) describes versions by sequence and order count rather than by
+date. `orders_so_far` is the actual quantity the tier is banded from, so
+it is the one honest x-axis available. This is additional to the three
+required charts, not a replacement for any of them.
+Alternatives rejected: a version index (1, 2, 3...) on the x-axis instead of
+order count; rejected because two sellers' version 3 are not comparable
+events (one might be their 6th delivered order, another their 60th), while
+`orders_so_far` is at least comparable in what it measures, if not in scale.
+Consequences: 2 new pytest tests (`seller_history_options`,
+`seller_history_figure`), 21 total. `docs/screenshots/dashboard_*.png` and
+the report's dashboard figures still reflect the old plain styling and do
+not show this panel; no tool available on this machine right now can save
+a browser screenshot to disk, so this needs a manual recapture before the
+report/README are visually in sync with the live app again.
+
+## D26. Presentation slides built as a fourteen-slide deck, not the report reformatted
+Date: 2026-12-08 | Status: Accepted
+Context: The assignment needs a presentation (15 minutes) in addition to the
+written report. The two have different jobs: the report is read at leisure
+with full detail, a talk needs to be paced and visual.
+Decision: Built `docs/slides.pptx` as its own deck (not exported from the
+LaTeX report): title, the question, sources, architecture, data model,
+extraction, transformation and data quality, the History/SCD2 extension
+(with its own chart of seller `a416b6a8`'s real version-by-version on-time
+rate, same numbers as the report's section 6 example), running and
+reliability/idempotency, results part 1 (late rate by month) and part 2
+(categories/regions/holiday finding, including the Mantel-Haenszel result),
+a pause slide for the live dashboard demo, limitations and next steps, and
+a closing contributions/AI-disclosure slide. Each slide carries a speaker
+note with a rough time budget; they sum to about 15 minutes, leaving the
+live demo and questions outside that count. A visual QA pass (every slide
+rendered to an image and inspected) caught and fixed two layout bugs before
+committing: slide 5's dimension-to-fact arrows were drawn through the
+boxes' own label text instead of stopping at the edge, and the closing
+slide's title sat on the shared dark layout's default position, which
+overlapped the contribution list below it on a slide this dense.
+Rationale: A slide deck built to be read, not presented, runs long and
+loses an audience; pacing it to the time limit up front is the only way to
+know it fits. The same AI-disclosure standard applies here as in the report
+(section 10): built with an AI coding assistant throughout, each of us
+directing and reviewing our own sections.
+Alternatives rejected: converting the report to slides mechanically (would
+run far over 15 minutes and read as a report, not a talk).
+Consequences: `docs/slides.pptx` committed; the scratch PDF made only to
+render QA images was not kept. The commit-count figures reported in
+section 10 of the written report are regenerated from `git log` right
+before `v1.0` moves, so this commit (and any after it) are counted; no
+manual edit to that number was needed since it was never hardcoded.
+
+## D27. Adopt Christ's Beamer slide deck, superseding D26
+Date: 2026-12-08 | Status: Accepted
+Context: Christ independently built a second presentation deck while this
+session built the pptxgenjs one (D26), pushing it straight to `master`
+along with an unrelated customer-region chart addition to
+`scripts/report_data.py`. Both decks cover the same content; only one can
+be submitted.
+Decision: Use Christ's deck (`docs/slides.pdf`, built from
+`docs/slides/slides.tex` by `python scripts/build_slides.py`), drop the
+pptxgenjs one. It reuses the report's own TikZ style and generated
+numbers (so slides and report cannot drift apart the way two
+independently authored decks can), and it comes with two things the
+pptxgenjs deck did not: a full word-for-word speaker script
+(`docs/slides/script.md`) and a 15-slide backup bank for likely questions
+(`docs/slides/qa.md`), on top of the same 14 main slides. Merged his two
+commits in; kept the customer-region chart addition (it feeds a slide
+chart, not dead code, confirmed by grep before deciding to keep it).
+Found and fixed, before committing: his deck was built before today's
+real-SCD2-history rebuild (D24) and dashboard overhaul (D25), so the
+History slide and its backup (B4) still said "every seller has one
+version" and the dashboard slide still showed three panels with the old
+screenshots; updated both to the real numbers and the fourth panel, in
+`slides.tex`, `script.md` and `qa.md`. Also found the tier late-rate
+figures on the History slide (4.9/13.6/39.4%) were hardcoded literals,
+not generated, and had drifted from the real current figures (6.1/7.7/
+14.5%, confirmed against `docs/report/generated/tiers.tex`); added
+`TierGoodRate`/`TierAverageRate`/`TierPoorRate` macros to
+`scripts/report_data.py` so this can't happen again, same principle as
+every other number in the report and slides. Also applied the same
+path-with-spaces `pages_in()` regex fix (see the build_report.py entry
+above) to `scripts/build_slides.py`, which had the identical bug and
+would have hit it on this machine.
+Rationale: the deck with the full script and a dedicated Q&A bank is the
+stronger submission for a talk that is graded individually on how well
+each of us can answer questions, not just on the slides shown.
+Alternatives rejected: keeping both decks (confusing for whoever reviews
+the submission, and double the maintenance to keep each in sync with the
+warehouse); merging content from both into one new deck (more work for
+no real gain, since Christ's already covers everything the other one did).
+Consequences: `docs/slides.pptx` removed; `docs/slides.pdf` (29 pages: 14
+main + 15 backup) is the one deck. Visual QA re-run on every slide
+touched by these fixes before committing; the dashboard card's fourth
+title ("4 | Seller history, bonus") overflowed past its card and off the
+slide at the narrower four-column width, shortened to "4 | History
+(bonus)" and re-checked.

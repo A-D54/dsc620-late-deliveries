@@ -330,25 +330,29 @@ Order items & \RawItems & --\\
 \end{frame}
 
 % =============================================================== 10. dashboard
-\begin{frame}[t]{LIVE dashboard: three charts, two callbacks, gold schema only}
+\begin{frame}[t]{LIVE dashboard: four panels, three callbacks, gold schema only}
 \speaker{A}
 \begin{columns}[T]
-\column{0.325\textwidth}
+\column{0.24\textwidth}
 \begin{tcolorbox}[card,left=1.6mm,right=1.6mm,title={1 \textbar\ By month}]
 \includegraphics[width=\linewidth]{dashboard_1.png}\par\scriptsize\color{mute} Late rate by purchase month
 \end{tcolorbox}
-\column{0.325\textwidth}
+\column{0.24\textwidth}
 \begin{tcolorbox}[card,left=1.6mm,right=1.6mm,title={2 \textbar\ By category}]
 \includegraphics[width=\linewidth]{dashboard_2.png}\par\scriptsize\color{mute} Callback: highest rate or most items
 \end{tcolorbox}
-\column{0.325\textwidth}
+\column{0.24\textwidth}
 \begin{tcolorbox}[card,left=1.6mm,right=1.6mm,title={3 \textbar\ Region and holiday}]
 \includegraphics[width=\linewidth]{dashboard_3.png}\par\scriptsize\color{mute} Callback: seller or customer region
+\end{tcolorbox}
+\column{0.24\textwidth}
+\begin{tcolorbox}[card,left=1.6mm,right=1.6mm,title={4 \textbar\ History (bonus)}]
+\includegraphics[width=\linewidth]{dashboard_4.png}\par\scriptsize\color{mute} Callback: pick a seller with real history
 \end{tcolorbox}
 \end{columns}
 \vspace{2.5mm}
 \begin{tcolorbox}[keybox]
-\footnotesize\textbf{Demo.} \code{python dashboard/app.py}, then switch the category sort and the region toggle. Undelivered items are excluded and months under 100 items stay off the chart, so no point plots at 0\% or 100\%.
+\footnotesize\textbf{Demo.} \code{python dashboard/app.py}, then switch the category sort, the region toggle, and the seller-history dropdown. Undelivered items are excluded and months under 100 items stay off the chart, so no point plots at 0\% or 100\%.
 \end{tcolorbox}
 \end{frame}
 
@@ -426,13 +430,13 @@ Order items & \RawItems & --\\
 \begin{tcolorbox}[card,height=4.9cm,title={History (SCD2) \textbar\ Adam}]
 \footnotesize Seller \code{on\_time\_tier} from the rolling on-time rate; the fact joins to the tier in effect on the order date.\par\vspace{1.5mm}
 \begin{tikzpicture}[x=1cm,y=0.62cm]
-\foreach \y/\n/\c/\r/\col in {2/Good/\TierGood/4.9/lau,1/Average/\TierAverage/13.6/goldc!85!black,0/Poor/\TierPoor/39.4/qred} {
+\foreach \y/\n/\c/\r/\col in {2/Good/\TierGood/\TierGoodRate/lau,1/Average/\TierAverage/\TierAverageRate/goldc!85!black,0/Poor/\TierPoor/\TierPoorRate/qred} {
   \node[anchor=east,font=\sffamily\scriptsize\bfseries] at (2.9,\y) {\n, \c{} sellers};
   \fill[\col] (3.0,\y-0.22) rectangle ({3.0+\r*0.05},\y+0.22);
   \node[anchor=west,font=\sffamily\scriptsize] at ({3.1+\r*0.05},\y) {\r\% late};
 }
 \end{tikzpicture}\par\vspace{1.5mm}
-\scriptsize\color{mute} Honest limit: Poor is late by construction (the tier comes from the late rate), and each seller has \SellerVersionsMax{} version today because the feed has caught up.
+\scriptsize\color{mute} Honest limit: Poor is late by construction (the tier comes from the late rate). \SellerMultiVersions{} of \RealSellers{} sellers (\SellerMultiVersionsPct\%) carry real tier history, up to \SellerVersionsMax{} versions; most have one because the feed only just passed them.
 \end{tcolorbox}
 \end{columns}
 \end{frame}
@@ -557,7 +561,7 @@ left join dim_seller d
 \begin{itemize}\setlength\itemsep{2pt}
 \item dbt snapshot, check strategy on \code{on\_time\_tier}: a new row only when the tier really changes.
 \item The first version is backdated to 1900-01-01, so every order finds a seller row.
-\item Today each seller has at most \SellerVersionsMax{} version: the warehouse was loaded in one catch-up. Real changes appear as the feed advances.
+\item Built by rebuilding the warehouse day by day (not in one catch-up), so tier changes are real: \SellerMultiVersions{} of \RealSellers{} sellers (\SellerMultiVersionsPct\%) carry genuine history, up to \SellerVersionsMax{} versions (seller \TopHistorySeller).
 \item The tier uses a seller's whole loaded history (hindsight) and has no minimum order count: \PoorSmall{} of \PoorAll{} Poor sellers (\PoorSmallPct\%) have under 10 deliveries.
 \end{itemize}
 \end{columns}

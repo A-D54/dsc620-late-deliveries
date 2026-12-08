@@ -721,6 +721,193 @@ rendered PDF page by page.
 - The `v1.0` tag was first set before these fixes, then moved to the fixed commit
   (`34f0da7`) on 2026-12-08. Adam needs `git pull --tags --force` to update his copy.
 
+## 2026-12-08 (later), update by Adam: full verification pass, ready to present
+
+Pulled everything (`git pull --tags --force`): the pinned requirements, the
+LaTeX report and appendix, the dashboard fix, the `v1.0` tag move. Installed
+`requirements.txt` fresh into the existing venv and re-ran everything from
+scratch rather than trusting the worklog:
+
+- `pytest -q`: 19 passed.
+- `dbt build`: 97 tests, 96 pass, 1 real warn (`warn_delivered_status_without_
+  date`, 8 rows, expected), 0 errors. 122 total nodes (1 seed, 1 snapshot, 8
+  gold tables, 15 staging/silver views, 97 tests).
+- `python run_pipeline.py --no-advance`: status success, 7 order items
+  quarantined, run_log written. The one-command demo path works end to end
+  on the pinned dependency versions, not just on whatever was installed
+  before.
+- Dashboard: started it, confirmed the category chart fix for real (Highest
+  late rate now correctly leads with furniture_mattress_and_upholstery at
+  13.5 percent, matching the report's Table 11, not the old bug's near-0
+  percent categories), and both callbacks (category sort, region toggle)
+  still work.
+- `docs/report.pdf`: 11 pages (limit 12), `docs/report_appendix.pdf`: 6
+  pages. Read both end to end. The AI disclosure section is specific and
+  honest about how the assistant was used, including the three real things
+  it caught on the last day (the wrong test count, the overstated holiday
+  finding, the dashboard bug), which is exactly what that section should do.
+
+Ticked off the `v1.0` tag line in `tasks.md`, which was still unchecked even
+though the tag itself was already real and correct.
+
+Only two things are not done, and both are necessarily live, not code:
+slides, and the rehearsal. Everything else in `tasks.md` is checked and
+re-verified against a pinned-requirements install, not just assumed from an
+earlier pass.
+
+**Next:** slides, then rehearse. The repo itself is ready to demo live right
+now: `python run_pipeline.py` for the full extract-transform-test cycle,
+`python dashboard/app.py` for the result.
+
+## 2026-12-08 (later), update by Adam: real seller history, report updated
+
+Rebuilt the warehouse day by day instead of `--full` (see D24): 734 of
+3,095 sellers now carry genuine `dim_seller` history (4,437 rows, up from
+3,096), up to 10 versions for one seller. Confirmed nothing else changed
+(everything but `dim_seller`/`dim_seller_history` matches the old `--full`
+build row for row) and re-ran the full idempotency proof and dbt/pytest
+suite against this build: still clean.
+
+This machine had no LaTeX distribution, so installed MiKTeX via winget to
+rebuild the report at all. One real snag: `latexmk` sometimes reported
+"all targets up to date" and skipped recompiling even after
+`scripts/report_data.py` changed the generated numbers, for reasons not
+fully tracked down (possibly its dependency cache not picking up
+file-content changes within the same second). Forcing it with `latexmk -g`
+reliably recompiles; worth remembering if this happens again.
+
+Updated section 6 ("what this data shows") and the Limitations table's
+seller-history row in `docs/report/sections/`, since they stated the old
+one-version-per-seller limitation as fact; that is prose, not a generated
+number, so regenerating alone would not have fixed it. Also updated the
+tier table's caption in Results to say it now reads the tier as of each
+order, not just the final one. Regenerated both PDFs (still 11 and 6
+pages) and `docs/proof/idempotency_run.txt`. The original `--full`-built
+warehouse is kept locally as `data/warehouse.duckdb.submitted-backup`,
+not committed, in case of a revert.
+
+Next: dashboard visual/interactive pass, then move `v1.0` once, as the
+very last step, after the dashboard work and slides are both in.
+
+## 2026-12-08 (later still), update by Adam: dashboard visual and interactive pass
+
+See D25. Added `dashboard/assets/style.css` (Dash auto-loads anything in
+`assets/`): a gradient header, card containers with shadows, a Google Font
+(Inter), and a KPI row (delivered items, overall late rate, sellers
+tracked, sellers with real tier history). Also added a fourth panel,
+"Seller reliability over time": a dropdown of every seller with recorded
+history (734, sorted by version count) and a chart of their rolling
+on-time rate and tier, version by version, x-axis = delivered orders so
+far rather than a date, since `dbt_valid_from` is wall-clock time, not a
+simulated business date (same reasoning as D21).
+
+Checked it in the browser: the page had a real rendering gap at first
+(screenshots at any nonzero scroll position came back blank, confirmed
+via computed styles that the DOM/CSS were actually fine, so it was the
+preview tool's screenshot-after-scroll path, not the app); worked around
+it by resizing the viewport tall enough to fit the whole page in one
+shot instead of scrolling. Clicked through both existing toggles (category
+sort, region) and the new seller dropdown; all three callbacks update
+correctly. Added 2 pytest tests for the new chart functions (21 total).
+
+Also found two stray `python dashboard/app.py` processes still holding
+port 8050 from earlier in the session (one via the venv, one via the
+system Python), which blocked starting a fresh preview; killed both to
+free the port. One was most likely a leftover from testing earlier in
+this session, not a background task either of us is still using.
+
+Could not retake `docs/screenshots/dashboard_*.png` against the new look:
+the in-app preview browser can view pages but not export files, and
+Claude in Chrome was not connected in this session to use as a fallback.
+Those screenshots, and the ones embedded in the report, still show the
+old plain-white design. Needs a manual recapture (run
+`python dashboard/app.py`, screenshot each panel, save over the existing
+files) before they are back in sync with the live app.
+
+Still open: slides, rehearsal, the dashboard screenshots above, and then
+moving `v1.0` once, last, after all of that.
+
+## 2026-12-08 (later still), update by Adam: README/diagram fixes and the slides
+
+Retook `docs/screenshots/dashboard_*.png` myself against the new dashboard
+design (the previous entry's blocker), adding a fourth screenshot for the
+new History panel. Report's Figure 5 and the appendix updated to show all
+four panels, not three.
+
+Noticed `README.md`'s repository layout still described `src/transform/`
+and `src/quality/` as if they held real code; they are empty on purpose
+(`.gitkeep` only), since the whole Transform and Test phases ended up
+inside the dbt project instead (`dbt/models/staging` + `silver`, and
+`dbt/models/quality` plus dbt's own test severities). Fixed the layout
+block and added a short paragraph explaining why, so a reader doesn't
+mistake the empty folders for missing work.
+
+Also noticed `docs/architecture.png` and `docs/schema.png` were a
+separate, hand-drawn matplotlib diagram (`scripts/generate_diagrams.py`)
+that had quietly drifted from the report's own TikZ figures: missing the
+`quality` schema, and showing the old 3,096-row `dim_seller` instead of
+4,437. Replaced it with `scripts/extract_report_figures.py`, which crops
+the two figures straight out of the compiled `docs/report.pdf`, and wired
+it into `scripts/build_report.py` so the two can't disagree again. While
+in there, found and fixed the real bug behind an earlier false "latexmk
+says nothing changed" diagnosis: the page-count regex matched `\S+`
+against the compiled PDF's absolute path, which breaks on this machine's
+project folder (two spaces in it: "Fall 2026", "Data Engineering"). See
+the commit for the rest; no separate decisions.md entry since this is a
+bug fix, not a design choice.
+
+Built `docs/slides.pptx`, the 15-minute presentation deck (see D26): 14
+slides covering the question, sources, architecture, data model,
+extraction, transformation/quality, the History extension (its own real
+seller-version chart), running/idempotency, both results slides, a pause
+slide for the live dashboard demo, limitations, and a closing
+contributions/AI-disclosure slide, each with a speaker note timed to
+roughly 15 minutes total. Toolchain needed installing from scratch on
+this machine: Node.js (`winget`) for `pptxgenjs`, MiKTeX (`winget`) to
+later rebuild the report/appendix, PowerPoint's own COM automation
+(`SaveAs(..., 32)`) to render QA images once LibreOffice proved too slow
+to install. Ran the skill's required visual QA pass (every slide
+rendered to a PNG, inspected by eye): found and fixed two real layout
+bugs before committing. Slide 5 (data model diagram): the arrows from
+each dimension box to the fact table were drawn through the boxes' own
+label text instead of stopping at the nearest edge, both at the start
+(dimension box) and the end (fact box); fixed by ending each line at the
+box edge closest to it instead of past the box center. The closing slide
+(contributions): its title used the shared dark-layout title placeholder,
+whose default vertical position is built for the title slide, not a
+slide this dense with content starting much higher up; it rendered on
+top of the "Christ Trad"/"Adam Dandan" headers below it. Fixed by giving
+that one slide its own plain text box for the title instead of the
+placeholder. Re-rendered and re-checked both fixed slides before
+committing; the rest were already clean.
+
+Regenerated the report right after the slides commit so its commit-count
+figures (computed live from `git log`, never hardcoded) include today's
+work: 76 commits total. One harmless side effect, a tie-break reorder of
+two sellers with identical late-item counts in the top-10 table.
+
+Got the actual GitHub Actions error (a screenshot of the failed run):
+`tests/test_dashboard.py` fails to collect with
+`duckdb.IOException: database does not exist`. Root cause: the workflow
+ran its "Unit tests" step before "Restore the warehouse from the last
+run" and "Run the pipeline", so `data/warehouse.duckdb` did not exist
+yet at that point in the job. This was already backwards relative to the
+README's own documented order (`run_pipeline.py` before `pytest`); it had
+not surfaced before because no earlier test file imported
+`dashboard.app`, and that import now matters because `app.layout =
+build_layout` at `dashboard/app.py:566` makes Dash call `build_layout()`
+immediately to validate it (it's not deferred just because a callable
+was assigned), and `build_layout()` queries the warehouse right away for
+the KPI row and all four panels. Fixed by moving the "Unit tests" step
+in `.github/workflows/pipeline.yml` to after the warehouse is restored
+and the pipeline has run, matching the README's order. Confirmed
+locally: `pytest -q` passes (21/21) with a warehouse present. Not
+re-pushed to trigger a real GitHub run yet.
+
+Still open: pushing this fix and confirming a real green run on GitHub;
+rehearsal; then moving `v1.0` once, last, after everything above is on
+`master`.
+
 ## 2026-12-08, update by Christ: the slides
 
 Built the presentation as Beamer slides, 16:9, reusing the report's colours, TikZ style and
@@ -742,3 +929,52 @@ generated numbers, so slides and report cannot drift apart.
   the chart shows 12.5 like the table, not a double-rounded 12.6).
 - Open: Adam reads and corrects his half of `script.md` and `qa.md`; rehearse aloud with a timer;
   move or leave the `v1.0` tag (slides are listed in the tagged submission).
+
+## 2026-12-08 (later still), update by Adam: merged Christ's work, adopted his slides
+
+Pulled Christ's two commits off `master` (he pushed directly): a customer-region
+chart series added to `scripts/report_data.py`, and the Beamer slide deck
+(`docs/slides/`, built by `scripts/build_slides.py`). Merged into this branch;
+the only real conflicts were `docs/tasks.md` and `docs/worklog.md` (both
+append-only, resolved by keeping both sides' entries), plus the generated
+`numbers.tex` and the two report PDFs, which don't need manual merging since
+they're fully regenerated.
+
+Compared the two slide decks (mine from earlier today, D26, vs. Christ's) and
+adopted his, see D27: it reuses the report's own TikZ style and generated
+numbers so it cannot drift from the report, and it comes with a full
+word-for-word speaker script (`docs/slides/script.md`) and a 15-slide backup
+bank for likely questions (`docs/slides/qa.md`), on top of the same 14 main
+slides mine had. Removed `docs/slides.pptx`.
+
+His deck predated today's real-SCD2-history rebuild (D24) and dashboard
+overhaul (D25), so it had gone stale in exactly the two places mine had before
+I fixed it: the History slide and backup slide B4 still said "every seller has
+one version," and the dashboard slide still showed three panels with the old
+screenshots. Fixed both, in `slides.tex`, `script.md` and `qa.md`. Also found
+the History slide's tier late-rate figures (4.9/13.6/39.4%) were typed in by
+hand, not generated, and had drifted from the real numbers (6.1/7.7/14.5%,
+confirmed against `docs/report/generated/tiers.tex`); added
+`TierGoodRate`/`TierAverageRate`/`TierPoorRate` macros to
+`scripts/report_data.py` instead of just retyping new literals, so this can't
+silently go stale again.
+
+Toolchain gap: `beamer.cls` and `translator.sty` were not installed (MiKTeX
+only had what the report's own article-class build needed); installed both
+with `miktex packages install`, then rebuilt. Also applied the same
+path-with-spaces `pages_in()` regex fix from `build_report.py` to
+`build_slides.py`, same bug, not yet hit only because nobody had compiled the
+slides on this machine before.
+
+Visual QA on every slide touched: caught one real layout bug, the dashboard
+slide's fourth card title ("4 | Seller history, bonus") overflowed past its
+card and off the slide edge at the narrower four-column width; shortened to
+"4 | History (bonus)", rebuilt, re-checked clean.
+
+Rebuilt the report too (`scripts/report_data.py` changed, and the merge
+brought in content both sides needed to agree on): still 11 pages, appendix
+7. `pytest -q`: 21 passed.
+
+Still open: pushing all of this; rehearsal with the corrected script; the
+GitHub Actions green-run confirmation; then moving `v1.0` once, last, after
+everything is on `master`.

@@ -37,9 +37,6 @@ jobs:
       - name: Install requirements
         run: pip install -r requirements.txt
 
-      - name: Unit tests
-        run: python -m pytest -q
-
       - name: Restore the warehouse from the last run
         uses: actions/cache/restore@v4
         with:
@@ -49,6 +46,9 @@ jobs:
 
       - name: Run the pipeline
         run: python run_pipeline.py
+
+      - name: Unit tests
+        run: python -m pytest -q
 
       - name: Show the run_log
         if: always()

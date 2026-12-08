@@ -198,9 +198,11 @@ late rate by purchase month. Chart two is by category, with a callback. *(Click 
 items", then back to "Highest late rate".)* The highest rates sit on small categories, and the big
 categories are near the median. Chart three is region against holiday, with a second callback.
 *(Click "Customer region".)* Undelivered items are excluded, and months with fewer than 100 items
-stay off the chart, so nothing plots at zero or a hundred percent.
+stay off the chart, so nothing plots at zero or a hundred percent. Panel four is a bonus: pick a
+seller with real tier history and watch their on-time rate move version by version. *(Pick a seller
+from the dropdown.)*
 
-**If the browser tab is dead.** Go back to the slide: the three screenshots are the same charts. Say
+**If the browser tab is dead.** Go back to the slide: the four screenshots are the same panels. Say
 so in one sentence and continue.
 
 ## Slide 11 (Adam, 1:00)
@@ -238,8 +240,9 @@ A cold start on Actions loaded 28 orders with nothing quarantined.
 
 **Adam.** History. The seller dimension is Type 2 on a derived on-time tier. A dbt snapshot records
 when a seller moves between good, average and poor, and the fact joins to the tier in effect on the
-order date. An honest limit: poor is late by construction, because the tier comes from the late rate,
-and today each seller has one version because the data was loaded in one catch-up.
+order date. We rebuilt the warehouse day by day, not in one catch-up, so the history is real: about a
+quarter of sellers carry more than one tier version, up to ten for the most-changed seller. An honest
+limit: poor is late by construction, because the tier comes from the late rate.
 
 ## Slide 14 (Adam then Christ, 0:45)
 

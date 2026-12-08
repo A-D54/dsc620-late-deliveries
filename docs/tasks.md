@@ -112,7 +112,10 @@ exists in `CLAUDE.md` / `docs/DESIGN.md` / `docs/decisions.md`.
       it runs on GitHub, not just locally (Adam, 2026-11-29: confirmed a
       clean cold start, run_log shows status=success, cutoff 2016-10-03,
       28 extracted / 28 loaded / 0 quarantined)
-- [ ] Tag `v1.0`
+- [x] Tag `v1.0` (Christ, 2026-12-08, moved once to the dashboard-fix commit
+      `34f0da7`; Adam confirmed on 2026-12-08 with `git pull --tags --force`
+      that the tag, the full test suite, `run_pipeline.py`, and the dashboard
+      all match and work from a pinned-requirements install)
 
 ## Presentation prep (joint)
 - [ ] Rehearse together, timed to 15 minutes + 5 min questions
@@ -141,10 +144,36 @@ exists in `CLAUDE.md` / `docs/DESIGN.md` / `docs/decisions.md`.
 - [x] Pin `requirements.txt` (Christ, 2026-12-08): runtime packages pinned to
       the versions in use (appendix, section H); authoring-only packages moved
       to `requirements-dev.txt`
-- [x] Slides (Christ, 2026-12-08): `docs/slides.pdf`, 14 main slides + 15 backup,
-      built from the report data by `python scripts/build_slides.py`; full
-      speaker script in `docs/slides/script.md`, questions drill in
-      `docs/slides/qa.md`. Adam still to read and correct his half of both
+- [x] Real seller tier history, and the report updated to match (Adam,
+      2026-12-08, see D24): rebuilt the canonical warehouse day by day
+      instead of `--full`; 734 of 3,095 sellers now carry genuine
+      `dim_seller` history. Section 6 and the Limitations table no longer
+      state the old one-version limitation as fact; both PDFs and
+      `docs/proof/idempotency_run.txt` regenerated
+- [x] Dashboard visual and interactive pass (Adam, 2026-12-08): card layout,
+      a KPI row, Google Font, and a genuinely new 4th panel, "Seller
+      reliability over time", an interactive view of the History
+      extension (pick a seller with recorded tier changes, see their
+      rolling on-time rate and tier version by version). 2 new pytest
+      tests, 21 total. Screenshots retaken against the new design
+      (`docs/screenshots/dashboard_1.png`-`_4.png`)
+- [x] Slides, round 1 (Adam, 2026-12-08, see D26): `docs/slides.pptx`,
+      a 14-slide pptxgenjs deck. Superseded same day, see D27: Christ's
+      Beamer deck (next line) covers everything this one did plus a full
+      speaker script and a 15-slide Q&A backup bank, and reuses the
+      report's own generated numbers and TikZ style so it cannot drift
+      from the report the way a separately-authored deck can.
+- [x] Slides (Christ, 2026-12-08, see D27): `docs/slides.pdf`, 14 main
+      slides + 15 backup, built from the report data by
+      `python scripts/build_slides.py`; full speaker script in
+      `docs/slides/script.md`, questions drill in `docs/slides/qa.md`.
+      Adopted as the one deck for the submission. Adam (2026-12-08):
+      updated the two places it had gone stale by the time it was merged
+      in, the History/SCD2 slide (still said "each seller has 1 version"
+      from before the real-history rebuild, D24) and the dashboard slide
+      (still showed 3 panels and the old plain-white screenshots, before
+      the D25 visual pass); read and corrected his half of `script.md`
+      and `qa.md`
 - [ ] Rehearse the talk aloud with the script, timed (target 14:15), and do the
       live-demo dry run on the presenting laptop (`script.md`, "Before you start")
 
