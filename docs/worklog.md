@@ -720,3 +720,41 @@ rendered PDF page by page.
   and the unit-test paragraph. Still 11 pages, appendix 6.
 - The `v1.0` tag was first set before these fixes, then moved to the fixed commit
   (`34f0da7`) on 2026-12-08. Adam needs `git pull --tags --force` to update his copy.
+
+## 2026-12-08 (later), update by Adam: full verification pass, ready to present
+
+Pulled everything (`git pull --tags --force`): the pinned requirements, the
+LaTeX report and appendix, the dashboard fix, the `v1.0` tag move. Installed
+`requirements.txt` fresh into the existing venv and re-ran everything from
+scratch rather than trusting the worklog:
+
+- `pytest -q`: 19 passed.
+- `dbt build`: 97 tests, 96 pass, 1 real warn (`warn_delivered_status_without_
+  date`, 8 rows, expected), 0 errors. 122 total nodes (1 seed, 1 snapshot, 8
+  gold tables, 15 staging/silver views, 97 tests).
+- `python run_pipeline.py --no-advance`: status success, 7 order items
+  quarantined, run_log written. The one-command demo path works end to end
+  on the pinned dependency versions, not just on whatever was installed
+  before.
+- Dashboard: started it, confirmed the category chart fix for real (Highest
+  late rate now correctly leads with furniture_mattress_and_upholstery at
+  13.5 percent, matching the report's Table 11, not the old bug's near-0
+  percent categories), and both callbacks (category sort, region toggle)
+  still work.
+- `docs/report.pdf`: 11 pages (limit 12), `docs/report_appendix.pdf`: 6
+  pages. Read both end to end. The AI disclosure section is specific and
+  honest about how the assistant was used, including the three real things
+  it caught on the last day (the wrong test count, the overstated holiday
+  finding, the dashboard bug), which is exactly what that section should do.
+
+Ticked off the `v1.0` tag line in `tasks.md`, which was still unchecked even
+though the tag itself was already real and correct.
+
+Only two things are not done, and both are necessarily live, not code:
+slides, and the rehearsal. Everything else in `tasks.md` is checked and
+re-verified against a pinned-requirements install, not just assumed from an
+earlier pass.
+
+**Next:** slides, then rehearse. The repo itself is ready to demo live right
+now: `python run_pipeline.py` for the full extract-transform-test cycle,
+`python dashboard/app.py` for the result.

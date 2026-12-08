@@ -112,7 +112,10 @@ exists in `CLAUDE.md` / `docs/DESIGN.md` / `docs/decisions.md`.
       it runs on GitHub, not just locally (Adam, 2026-11-29: confirmed a
       clean cold start, run_log shows status=success, cutoff 2016-10-03,
       28 extracted / 28 loaded / 0 quarantined)
-- [ ] Tag `v1.0`
+- [x] Tag `v1.0` (Christ, 2026-12-08, moved once to the dashboard-fix commit
+      `34f0da7`; Adam confirmed on 2026-12-08 with `git pull --tags --force`
+      that the tag, the full test suite, `run_pipeline.py`, and the dashboard
+      all match and work from a pinned-requirements install)
 
 ## Presentation prep (joint)
 - [ ] Rehearse together, timed to 15 minutes + 5 min questions
