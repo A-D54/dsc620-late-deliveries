@@ -832,6 +832,8 @@ for t, s, n, k in tier_rows:
     lines.append(
         f"{esc(t)} & {num(s)} & {num(n)} & {num(k)} & {pct(100 * k / n)} & {pct(100 * k / late_t)} \\\\"
     )
+    if t in order:
+        M[f"Tier{t}Rate"] = pct(100 * k / n, 1)
 write("tiers.tex", "\n".join(lines) + "\n")
 write(
     "tiers_short.tex",

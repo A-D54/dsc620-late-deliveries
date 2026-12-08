@@ -929,3 +929,52 @@ generated numbers, so slides and report cannot drift apart.
   the chart shows 12.5 like the table, not a double-rounded 12.6).
 - Open: Adam reads and corrects his half of `script.md` and `qa.md`; rehearse aloud with a timer;
   move or leave the `v1.0` tag (slides are listed in the tagged submission).
+
+## 2026-12-08 (later still), update by Adam: merged Christ's work, adopted his slides
+
+Pulled Christ's two commits off `master` (he pushed directly): a customer-region
+chart series added to `scripts/report_data.py`, and the Beamer slide deck
+(`docs/slides/`, built by `scripts/build_slides.py`). Merged into this branch;
+the only real conflicts were `docs/tasks.md` and `docs/worklog.md` (both
+append-only, resolved by keeping both sides' entries), plus the generated
+`numbers.tex` and the two report PDFs, which don't need manual merging since
+they're fully regenerated.
+
+Compared the two slide decks (mine from earlier today, D26, vs. Christ's) and
+adopted his, see D27: it reuses the report's own TikZ style and generated
+numbers so it cannot drift from the report, and it comes with a full
+word-for-word speaker script (`docs/slides/script.md`) and a 15-slide backup
+bank for likely questions (`docs/slides/qa.md`), on top of the same 14 main
+slides mine had. Removed `docs/slides.pptx`.
+
+His deck predated today's real-SCD2-history rebuild (D24) and dashboard
+overhaul (D25), so it had gone stale in exactly the two places mine had before
+I fixed it: the History slide and backup slide B4 still said "every seller has
+one version," and the dashboard slide still showed three panels with the old
+screenshots. Fixed both, in `slides.tex`, `script.md` and `qa.md`. Also found
+the History slide's tier late-rate figures (4.9/13.6/39.4%) were typed in by
+hand, not generated, and had drifted from the real numbers (6.1/7.7/14.5%,
+confirmed against `docs/report/generated/tiers.tex`); added
+`TierGoodRate`/`TierAverageRate`/`TierPoorRate` macros to
+`scripts/report_data.py` instead of just retyping new literals, so this can't
+silently go stale again.
+
+Toolchain gap: `beamer.cls` and `translator.sty` were not installed (MiKTeX
+only had what the report's own article-class build needed); installed both
+with `miktex packages install`, then rebuilt. Also applied the same
+path-with-spaces `pages_in()` regex fix from `build_report.py` to
+`build_slides.py`, same bug, not yet hit only because nobody had compiled the
+slides on this machine before.
+
+Visual QA on every slide touched: caught one real layout bug, the dashboard
+slide's fourth card title ("4 | Seller history, bonus") overflowed past its
+card and off the slide edge at the narrower four-column width; shortened to
+"4 | History (bonus)", rebuilt, re-checked clean.
+
+Rebuilt the report too (`scripts/report_data.py` changed, and the merge
+brought in content both sides needed to agree on): still 11 pages, appendix
+7. `pytest -q`: 21 passed.
+
+Still open: pushing all of this; rehearsal with the corrected script; the
+GitHub Actions green-run confirmation; then moving `v1.0` once, last, after
+everything is on `master`.

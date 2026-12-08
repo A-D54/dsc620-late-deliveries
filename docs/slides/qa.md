@@ -93,10 +93,11 @@ deterministic.
 
 **16. How is the seller history (SCD2) built, and what does it not show?** (slide 13, page 19)
 A dbt snapshot with the check strategy on `on_time_tier`, which is banded from the seller's rolling
-on-time rate. The fact joins to the version in effect at the order date. Limits: poor is late by
-construction, every seller has one version today because the data was loaded in one catch-up (first
-version backdated to 1900-01-01), the tier uses hindsight, and 156 of 177 poor sellers have under 10
-deliveries.
+on-time rate. The fact joins to the version in effect at the order date (first version backdated to
+1900-01-01, so every order finds a row). Built by rebuilding the warehouse day by day, so the history
+is real: 734 of 3,095 sellers carry more than one version, up to 10 for the most-changed seller.
+Limits: poor is late by construction, the tier uses hindsight, and 156 of 177 poor sellers have under
+10 deliveries.
 
 **17. What happens when a test fails?** (slide 9, pages 18 and 23)
 Stop severity aborts the run (96 tests). Quarantine moves failing rows to a table with a reason and
@@ -123,11 +124,13 @@ once; the rates elsewhere are item-weighted because the fact is item grain, and 
 With 30 to 40 items one late item moves the rate by about 3 points, and the intervals are wide.
 Largest contributors are simply the biggest categories.
 
-**23. What does each dashboard chart read, and how are the callbacks wired?** (slide 10)
-All three read only the gold schema through the fact and dimensions. Chart 2 has a radio button that
-re-sorts the category data; chart 3 has a radio button that switches the grouping between seller and
-customer region. Undelivered items and months under 100 items are excluded. **check** the exact
-callback ids in `dashboard/app.py` before the day.
+**23. What does each dashboard panel read, and how are the callbacks wired?** (slide 10)
+All four read only the gold schema through the fact and dimensions (panel 4 reads
+`gold.dim_seller_history` directly). Panel 2 has a radio button that re-sorts the category data;
+panel 3 has a radio button that switches the grouping between seller and customer region; panel 4 is
+a dropdown that picks which seller's tier history to plot, the bonus beyond the three required
+charts. Undelivered items and months under 100 items are excluded. **check** the exact callback ids
+in `dashboard/app.py` before the day.
 
 **24. What did the AI assistant get wrong?** (slide 14)
 In the final review the category chart sorted descending and then took the last 15, so "Highest late

@@ -25,9 +25,10 @@ MAIN_SLIDES = 14
 
 
 def pages_in(log: Path) -> int:
-    found = re.findall(
-        r"Output written on \S+ \((\d+) pages?", log.read_text(errors="ignore")
-    )
+    # Match the page count alone, not "Output written on <path> (...": the path is
+    # the PDF's full absolute path, which breaks a \S+ match on any machine whose
+    # project folder has a space in it (this one does). See build_report.py.
+    found = re.findall(r"\((\d+) pages?,", log.read_text(errors="ignore"))
     if not found:
         raise RuntimeError(f"could not read the page count from {log}")
     return int(found[-1])

@@ -676,3 +676,49 @@ render QA images was not kept. The commit-count figures reported in
 section 10 of the written report are regenerated from `git log` right
 before `v1.0` moves, so this commit (and any after it) are counted; no
 manual edit to that number was needed since it was never hardcoded.
+
+## D27. Adopt Christ's Beamer slide deck, superseding D26
+Date: 2026-12-08 | Status: Accepted
+Context: Christ independently built a second presentation deck while this
+session built the pptxgenjs one (D26), pushing it straight to `master`
+along with an unrelated customer-region chart addition to
+`scripts/report_data.py`. Both decks cover the same content; only one can
+be submitted.
+Decision: Use Christ's deck (`docs/slides.pdf`, built from
+`docs/slides/slides.tex` by `python scripts/build_slides.py`), drop the
+pptxgenjs one. It reuses the report's own TikZ style and generated
+numbers (so slides and report cannot drift apart the way two
+independently authored decks can), and it comes with two things the
+pptxgenjs deck did not: a full word-for-word speaker script
+(`docs/slides/script.md`) and a 15-slide backup bank for likely questions
+(`docs/slides/qa.md`), on top of the same 14 main slides. Merged his two
+commits in; kept the customer-region chart addition (it feeds a slide
+chart, not dead code, confirmed by grep before deciding to keep it).
+Found and fixed, before committing: his deck was built before today's
+real-SCD2-history rebuild (D24) and dashboard overhaul (D25), so the
+History slide and its backup (B4) still said "every seller has one
+version" and the dashboard slide still showed three panels with the old
+screenshots; updated both to the real numbers and the fourth panel, in
+`slides.tex`, `script.md` and `qa.md`. Also found the tier late-rate
+figures on the History slide (4.9/13.6/39.4%) were hardcoded literals,
+not generated, and had drifted from the real current figures (6.1/7.7/
+14.5%, confirmed against `docs/report/generated/tiers.tex`); added
+`TierGoodRate`/`TierAverageRate`/`TierPoorRate` macros to
+`scripts/report_data.py` so this can't happen again, same principle as
+every other number in the report and slides. Also applied the same
+path-with-spaces `pages_in()` regex fix (see the build_report.py entry
+above) to `scripts/build_slides.py`, which had the identical bug and
+would have hit it on this machine.
+Rationale: the deck with the full script and a dedicated Q&A bank is the
+stronger submission for a talk that is graded individually on how well
+each of us can answer questions, not just on the slides shown.
+Alternatives rejected: keeping both decks (confusing for whoever reviews
+the submission, and double the maintenance to keep each in sync with the
+warehouse); merging content from both into one new deck (more work for
+no real gain, since Christ's already covers everything the other one did).
+Consequences: `docs/slides.pptx` removed; `docs/slides.pdf` (29 pages: 14
+main + 15 backup) is the one deck. Visual QA re-run on every slide
+touched by these fixes before committing; the dashboard card's fourth
+title ("4 | Seller history, bonus") overflowed past its card and off the
+slide at the narrower four-column width, shortened to "4 | History
+(bonus)" and re-checked.
