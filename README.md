@@ -92,7 +92,9 @@ Late rate by region, holiday vs. non-holiday purchase dates:
 ├── scripts/             idempotency proof, diagrams, report build
 └── docs/                design doc, decision log, worklog, tasks, report, slides
     ├── report.pdf            the final report (LaTeX source in docs/report/)
-    └── report_appendix.pdf   supplementary detail, not part of the graded report
+    ├── report_appendix.pdf   supplementary detail, not part of the graded report
+    ├── slides.pdf            the presentation (source and speaker script in docs/slides/)
+    └── slides/               slides.tex, script.md (who says what), qa.md (questions drill)
 ```
 
 ## Building the report

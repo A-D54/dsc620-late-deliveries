@@ -720,3 +720,25 @@ rendered PDF page by page.
   and the unit-test paragraph. Still 11 pages, appendix 6.
 - The `v1.0` tag was first set before these fixes, then moved to the fixed commit
   (`34f0da7`) on 2026-12-08. Adam needs `git pull --tags --force` to update his copy.
+
+## 2026-12-08, update by Christ: the slides
+
+Built the presentation as Beamer slides, 16:9, reusing the report's colours, TikZ style and
+generated numbers, so slides and report cannot drift apart.
+
+- `docs/slides.pdf`: 14 main slides (answer first, then sources, architecture, the live run,
+  star schema, one data problem, quality, the live dashboard, the answer, holidays, extensions,
+  limits) plus 15 backup slides for the questions (index, demo fallback, dbt layers, tests, SCD2,
+  cold start, FX, run log, quarantine, categories, regions, decisions, who did what, reproduce,
+  idempotency table). Build: `python scripts/build_slides.py` (fails if the main talk is not 14
+  slides).
+- `docs/slides/script.md`: word-for-word script for both speakers with a clock and a demo cheat
+  sheet (about 13 minutes of spoken text; the live run fills the rest). `docs/slides/qa.md`: 24
+  likely questions with short answers and the page to show, plus cross-training reading.
+- Measured the live demo command: `python run_pipeline.py --no-advance` takes about 50 seconds
+  warm and 80 cold, and prints about 370 lines of dbt output, so the slide and script use
+  `| grep INFO` to show only the 13 log lines (full output stays in `logs/`).
+- Added the customer-region chart series to `scripts/report_data.py` (4-decimal coordinates, so
+  the chart shows 12.5 like the table, not a double-rounded 12.6).
+- Open: Adam reads and corrects his half of `script.md` and `qa.md`; rehearse aloud with a timer;
+  move or leave the `v1.0` tag (slides are listed in the tagged submission).

@@ -141,7 +141,12 @@ exists in `CLAUDE.md` / `docs/DESIGN.md` / `docs/decisions.md`.
 - [x] Pin `requirements.txt` (Christ, 2026-12-08): runtime packages pinned to
       the versions in use (appendix, section H); authoring-only packages moved
       to `requirements-dev.txt`
-- [ ] Slides (joint)
+- [x] Slides (Christ, 2026-12-08): `docs/slides.pdf`, 14 main slides + 15 backup,
+      built from the report data by `python scripts/build_slides.py`; full
+      speaker script in `docs/slides/script.md`, questions drill in
+      `docs/slides/qa.md`. Adam still to read and correct his half of both
+- [ ] Rehearse the talk aloud with the script, timed (target 14:15), and do the
+      live-demo dry run on the presenting laptop (`script.md`, "Before you start")
 
 ## Still open (carried over)
 - [x] Verify the Olist/Kaggle dataset license line (Adam, 2026-12-06:

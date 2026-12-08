@@ -1,0 +1,140 @@
+% Slide theme for the final presentation. Colour and diagram tokens mirror docs/report/preamble.tex
+% so the slides and the report read as one system. Text sizes: nothing below \scriptsize in a slide body.
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[scaled=0.92]{helvet}
+\usepackage[scaled=0.88]{inconsolata}
+\renewcommand{\familydefault}{\sfdefault}
+\hyphenpenalty=10000 \exhyphenpenalty=10000
+\usepackage{etoolbox}
+\AtBeginDocument{\raggedright}
+\usepackage{microtype}
+\usepackage{booktabs,tabularx,array,makecell}
+\usepackage{graphicx}
+\usepackage{amssymb,pifont}
+\usepackage{appendixnumberbeamer}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.misc,fit,backgrounds,calc,decorations.pathreplacing,patterns}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\hypersetup{colorlinks=true,linkcolor=lau,urlcolor=lau,pdfauthor={Adam Dandan, Christ Trad},pdftitle={Late Deliveries in a Brazilian E-Commerce Marketplace: slides}}
+
+% ------------------------------------------------------------------ colours
+\definecolor{lau}{HTML}{005A3C}
+\definecolor{lausoft}{HTML}{E6F0EB}
+\definecolor{ink}{HTML}{1B1B1B}
+\definecolor{mute}{HTML}{5C5C5C}
+\definecolor{rule}{HTML}{C9D6D0}
+\definecolor{bronze}{HTML}{B07A4F}
+\definecolor{silverc}{HTML}{7F8C99}
+\definecolor{goldc}{HTML}{C9A227}
+\definecolor{qred}{HTML}{B03A2E}
+\definecolor{chartblue}{HTML}{2A78D6}
+\definecolor{chartorange}{HTML}{D6762A}
+\definecolor{zebra}{HTML}{F3F7F5}
+
+% ---------------------------------------------------------------- beamer base
+\usetheme{default}
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=9mm,text margin right=9mm}
+\setbeamercolor{normal text}{fg=ink,bg=white}
+\setbeamercolor{structure}{fg=lau}
+\setbeamertemplate{itemize item}{\color{lau}\textbullet}
+\setbeamertemplate{itemize subitem}{\color{lau}\small--}
+\setlength{\leftmargini}{1.1em}
+\setbeamerfont{itemize/enumerate body}{}
+\setbeamerfont{itemize/enumerate subbody}{}
+\setlength{\parskip}{2pt}
+
+\setbeamertemplate{frametitle}{%
+  \vskip 3.4mm
+  \hspace*{-1mm}{\color{lau}\bfseries\large\insertframetitle\par}
+  \vskip 0.8mm
+  {\color{rule}\rule{\textwidth}{0.6pt}}\vskip-2.6mm}
+
+% ----------------------------------------------------- footer: progress + chip
+\newif\ifbackup
+\def\curspeaker{}
+\newcommand{\speaker}[1]{\gdef\curspeaker{#1}}
+\newcommand{\chip}[2]{\tikz[baseline=(c.base)]\node[fill=#1,text=white,rounded corners=1.5pt,inner xsep=3pt,inner ysep=1.5pt,font=\sffamily\bfseries\fontsize{7}{8}\selectfont](c){#2};}
+\newcommand{\speakerchips}{%
+  \ifx\curspeaker\empty\else
+    \if\curspeaker C\chip{lau}{Christ}\fi
+    \if\curspeaker A\chip{chartblue}{Adam}\fi
+    \if\curspeaker B\chip{lau}{Christ}\hspace{2pt}\chip{chartblue}{Adam}\fi
+  \fi}
+\setbeamertemplate{footline}{%
+  \vbox{%
+    \hbox to \paperwidth{%
+      \ifbackup
+        {\color{silverc}\vrule width \paperwidth height 1.4pt depth 0pt}%
+      \else
+        {\color{lau}\vrule width \dimexpr\paperwidth*\insertframenumber/\inserttotalframenumber\relax height 1.4pt depth 0pt}%
+        {\color{rule}\vrule width \dimexpr\paperwidth-\paperwidth*\insertframenumber/\inserttotalframenumber\relax height 1.4pt depth 0pt}%
+      \fi}%
+    \vskip 1.2mm%
+    \hbox to \paperwidth{\hspace*{9mm}%
+      {\color{mute}\fontsize{7}{8}\selectfont DSC 620 \textbar\ Late deliveries pipeline \textbar\ Dandan \& Trad}%
+      \hfill\speakerchips\hfill
+      {\color{mute}\fontsize{7}{8}\selectfont \ifbackup Backup\else\insertframenumber\fi\hspace*{9mm}}}%
+    \vskip 1.8mm}}
+
+% ------------------------------------------------------------------- helpers
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\dec}[1]{{\color{lau}\scriptsize[#1]}}
+\newcommand{\ok}{\textcolor{lau}{\ding{51}}}
+\newcommand{\mutetext}[1]{{\color{mute}#1}}
+\newcommand{\hdr}[1]{\textbf{\color{white}#1}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\slidetable}{\scriptsize\renewcommand{\arraystretch}{1.18}\setlength{\tabcolsep}{3.5pt}\rowcolors{2}{zebra}{white}}
+
+% ------------------------------------------------------------------ call-outs
+\tcbset{
+  card/.style={enhanced,halign=flush left,colback=white,colframe=rule,boxrule=0.6pt,arc=2.5pt,left=3.2mm,right=3.2mm,top=2.2mm,bottom=2.2mm,
+    fonttitle=\bfseries\small,coltitle=lau,colbacktitle=white,attach boxed title to top left={yshift=-2.4mm,xshift=2.5mm},
+    boxed title style={colback=white,boxrule=0pt,top=0pt,bottom=0pt,left=1pt,right=1pt}},
+  keybox/.style={enhanced,halign=flush left,colback=lausoft,colframe=lau,boxrule=0pt,leftrule=2.4pt,arc=0pt,left=3.4mm,right=3mm,top=2mm,bottom=2mm,fontupper=\small},
+  warnbox/.style={enhanced,halign=flush left,colback=qred!6,colframe=qred,boxrule=0pt,leftrule=2.4pt,arc=0pt,left=3.4mm,right=3mm,top=2mm,bottom=2mm,fontupper=\small},
+  hero/.style={enhanced,colback=lausoft,colframe=lausoft,boxrule=0pt,arc=3pt,left=3mm,right=3mm,top=2mm,bottom=2mm,halign=center},
+}
+\newcommand{\herocard}[4]{%
+  % #1 colour, #2 big number, #3 label, #4 detail
+  \begin{tcolorbox}[hero,colback=#1!8,height=2.9cm,valign=center]
+    {\fontsize{25}{27}\selectfont\bfseries\color{#1}#2}\par\vspace{1mm}
+    {\small\bfseries #3}\par\vspace{0.6mm}
+    {\scriptsize\color{mute}#4}
+  \end{tcolorbox}}
+
+% ----------------------------------------------------------------------- code
+\lstdefinestyle{term}{basicstyle=\ttfamily\fontsize{7.4}{9}\selectfont,frame=none,backgroundcolor=\color{zebra},showstringspaces=false,
+  columns=fullflexible,keepspaces=true,breaklines=true,xleftmargin=3pt,xrightmargin=3pt,aboveskip=0pt,belowskip=0pt}
+\lstdefinestyle{sqls}{language=SQL,basicstyle=\ttfamily\fontsize{7.6}{9.2}\selectfont,keywordstyle=\color{lau}\bfseries,
+  commentstyle=\color{mute}\itshape,showstringspaces=false,backgroundcolor=\color{zebra},frame=none,columns=fullflexible,keepspaces=true,
+  xleftmargin=3pt,xrightmargin=3pt,morekeywords={qualify,over,partition,date_diff,snapshot}}
+
+% -------------------------------------------------------------------- TikZ
+\tikzset{
+  >={Stealth[length=2.2mm]},
+  every node/.style={font=\sffamily\scriptsize},
+  src/.style={draw=lau,fill=white,thick,rounded corners=2pt,align=center,inner sep=3pt},
+  box/.style={draw=#1!75!black,fill=#1!12,thick,rounded corners=2pt,align=center,inner sep=3pt},
+  box/.default=lau,
+  proc/.style={draw=lau,fill=lausoft,thick,rounded corners=2pt,align=center,inner sep=3pt},
+  bad/.style={draw=qred,fill=qred!8,thick,rounded corners=2pt,align=center,inner sep=3pt},
+  flow/.style={->,thick,draw=ink!70},
+  dflow/.style={->,thick,dashed,draw=ink!55},
+  qflow/.style={->,thick,draw=qred},
+  lab/.style={font=\sffamily\scriptsize,text=mute,inner sep=1pt},
+  tag/.style={font=\sffamily\scriptsize\bfseries,text=white,fill=#1,rounded corners=1.5pt,inner sep=2pt},
+}
+\pgfplotsset{
+  slide/.style={width=\linewidth,height=4.6cm,tick label style={font=\sffamily\scriptsize},
+    label style={font=\sffamily\scriptsize},legend style={font=\sffamily\scriptsize,draw=none,fill=white,fill opacity=0.85,text opacity=1},
+    grid=major,grid style={draw=rule!70,line width=0.3pt},axis line style={draw=mute},tick style={draw=mute},
+    every axis plot/.append style={line width=1pt}},
+}
