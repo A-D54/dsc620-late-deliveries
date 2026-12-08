@@ -826,3 +826,64 @@ files) before they are back in sync with the live app.
 
 Still open: slides, rehearsal, the dashboard screenshots above, and then
 moving `v1.0` once, last, after all of that.
+
+## 2026-12-08 (later still), update by Adam: README/diagram fixes and the slides
+
+Retook `docs/screenshots/dashboard_*.png` myself against the new dashboard
+design (the previous entry's blocker), adding a fourth screenshot for the
+new History panel. Report's Figure 5 and the appendix updated to show all
+four panels, not three.
+
+Noticed `README.md`'s repository layout still described `src/transform/`
+and `src/quality/` as if they held real code; they are empty on purpose
+(`.gitkeep` only), since the whole Transform and Test phases ended up
+inside the dbt project instead (`dbt/models/staging` + `silver`, and
+`dbt/models/quality` plus dbt's own test severities). Fixed the layout
+block and added a short paragraph explaining why, so a reader doesn't
+mistake the empty folders for missing work.
+
+Also noticed `docs/architecture.png` and `docs/schema.png` were a
+separate, hand-drawn matplotlib diagram (`scripts/generate_diagrams.py`)
+that had quietly drifted from the report's own TikZ figures: missing the
+`quality` schema, and showing the old 3,096-row `dim_seller` instead of
+4,437. Replaced it with `scripts/extract_report_figures.py`, which crops
+the two figures straight out of the compiled `docs/report.pdf`, and wired
+it into `scripts/build_report.py` so the two can't disagree again. While
+in there, found and fixed the real bug behind an earlier false "latexmk
+says nothing changed" diagnosis: the page-count regex matched `\S+`
+against the compiled PDF's absolute path, which breaks on this machine's
+project folder (two spaces in it: "Fall 2026", "Data Engineering"). See
+the commit for the rest; no separate decisions.md entry since this is a
+bug fix, not a design choice.
+
+Built `docs/slides.pptx`, the 15-minute presentation deck (see D26): 14
+slides covering the question, sources, architecture, data model,
+extraction, transformation/quality, the History extension (its own real
+seller-version chart), running/idempotency, both results slides, a pause
+slide for the live dashboard demo, limitations, and a closing
+contributions/AI-disclosure slide, each with a speaker note timed to
+roughly 15 minutes total. Toolchain needed installing from scratch on
+this machine: Node.js (`winget`) for `pptxgenjs`, MiKTeX (`winget`) to
+later rebuild the report/appendix, PowerPoint's own COM automation
+(`SaveAs(..., 32)`) to render QA images once LibreOffice proved too slow
+to install. Ran the skill's required visual QA pass (every slide
+rendered to a PNG, inspected by eye): found and fixed two real layout
+bugs before committing. Slide 5 (data model diagram): the arrows from
+each dimension box to the fact table were drawn through the boxes' own
+label text instead of stopping at the nearest edge, both at the start
+(dimension box) and the end (fact box); fixed by ending each line at the
+box edge closest to it instead of past the box center. The closing slide
+(contributions): its title used the shared dark-layout title placeholder,
+whose default vertical position is built for the title slide, not a
+slide this dense with content starting much higher up; it rendered on
+top of the "Christ Trad"/"Adam Dandan" headers below it. Fixed by giving
+that one slide its own plain text box for the title instead of the
+placeholder. Re-rendered and re-checked both fixed slides before
+committing; the rest were already clean.
+
+Still open: the GitHub Actions failure the other of us flagged today (no
+error text seen yet, nothing to fix blind); rehearsal; the final
+`scripts/report_data.py`/`build_report.py` regenerate right before `v1.0`
+moves, so the report's commit-count figures include today's commits (the
+macro is computed live from `git log`, so this is just a re-run, not a
+manual edit); then moving `v1.0` once, last.

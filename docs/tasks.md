@@ -158,7 +158,12 @@ exists in `CLAUDE.md` / `docs/DESIGN.md` / `docs/decisions.md`.
       tests, 21 total. Still needed: retake `docs/screenshots/dashboard_*.png`
       against the new design (no way to save a screenshot to disk from
       this machine right now; needs a manual capture)
-- [ ] Slides (joint)
+- [x] Slides (Adam, 2026-12-08, see D26): `docs/slides.pptx`, 14 slides,
+      paced to about 15 minutes, covering every required section plus the
+      History extension and a live-demo pause slide. Visual QA pass found
+      and fixed two layout bugs (data-model diagram arrows crossing label
+      text, the closing slide's title overlapping its own content) before
+      committing
 
 ## Still open (carried over)
 - [x] Verify the Olist/Kaggle dataset license line (Adam, 2026-12-06:

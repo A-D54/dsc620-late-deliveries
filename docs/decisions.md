@@ -642,3 +642,37 @@ the report's dashboard figures still reflect the old plain styling and do
 not show this panel; no tool available on this machine right now can save
 a browser screenshot to disk, so this needs a manual recapture before the
 report/README are visually in sync with the live app again.
+
+## D26. Presentation slides built as a fourteen-slide deck, not the report reformatted
+Date: 2026-12-08 | Status: Accepted
+Context: The assignment needs a presentation (15 minutes) in addition to the
+written report. The two have different jobs: the report is read at leisure
+with full detail, a talk needs to be paced and visual.
+Decision: Built `docs/slides.pptx` as its own deck (not exported from the
+LaTeX report): title, the question, sources, architecture, data model,
+extraction, transformation and data quality, the History/SCD2 extension
+(with its own chart of seller `a416b6a8`'s real version-by-version on-time
+rate, same numbers as the report's section 6 example), running and
+reliability/idempotency, results part 1 (late rate by month) and part 2
+(categories/regions/holiday finding, including the Mantel-Haenszel result),
+a pause slide for the live dashboard demo, limitations and next steps, and
+a closing contributions/AI-disclosure slide. Each slide carries a speaker
+note with a rough time budget; they sum to about 15 minutes, leaving the
+live demo and questions outside that count. A visual QA pass (every slide
+rendered to an image and inspected) caught and fixed two layout bugs before
+committing: slide 5's dimension-to-fact arrows were drawn through the
+boxes' own label text instead of stopping at the edge, and the closing
+slide's title sat on the shared dark layout's default position, which
+overlapped the contribution list below it on a slide this dense.
+Rationale: A slide deck built to be read, not presented, runs long and
+loses an audience; pacing it to the time limit up front is the only way to
+know it fits. The same AI-disclosure standard applies here as in the report
+(section 10): built with an AI coding assistant throughout, each of us
+directing and reviewing our own sections.
+Alternatives rejected: converting the report to slides mechanically (would
+run far over 15 minutes and read as a report, not a talk).
+Consequences: `docs/slides.pptx` committed; the scratch PDF made only to
+render QA images was not kept. The commit-count figures reported in
+section 10 of the written report are regenerated from `git log` right
+before `v1.0` moves, so this commit (and any after it) are counted; no
+manual edit to that number was needed since it was never hardcoded.
