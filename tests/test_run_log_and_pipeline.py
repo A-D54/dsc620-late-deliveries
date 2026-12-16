@@ -48,6 +48,14 @@ def test_a_failed_run_writes_a_failed_row_and_returns_a_non_zero_code(
     db_file = tmp_path / "warehouse.duckdb"
     file_con = duckdb.connect(str(db_file))
     build_operational(file_con)
+    # Mark holidays/fx as already loaded, same as any run after the first ever
+    # one, so run_pipeline.main() doesn't hit the real Nager.Date/Frankfurter
+    # APIs here: this test is about the cutoff-validation failure path, not
+    # about those APIs, and a live network call made it flaky in CI (a
+    # transient Frankfurter timeout failed the run for an unrelated reason
+    # and broke this test's message assertion, 2026-12-11 and 2026-12-16).
+    file_con.execute("create table raw_operational.holidays (x int)")
+    file_con.execute("create table raw_operational.fx_rates (x int)")
     extract_incremental(file_con, cutoff_date=date(2017, 1, 31))
     file_con.close()
 

@@ -978,3 +978,31 @@ brought in content both sides needed to agree on): still 11 pages, appendix
 Still open: pushing all of this; rehearsal with the corrected script; the
 GitHub Actions green-run confirmation; then moving `v1.0` once, last, after
 everything is on `master`.
+
+## 2026-12-16, update by Adam: fixed a flaky daily-pipeline test, post-submission
+
+The daily GitHub Actions run failed twice this week (2026-12-11, 2026-12-16),
+both times on the same test:
+`test_a_failed_run_writes_a_failed_row_and_returns_a_non_zero_code`. Installed
+and authenticated the GitHub CLI (`winget install GitHub.cli`, `gh auth login
+--web`) to actually read the failing job's log instead of guessing, which paid
+off: the failure had nothing to do with the pipeline or the cutoff logic the
+test is named for. That test builds a fresh temp warehouse per run and calls
+`run_pipeline.main()`, which pulls holidays/FX from the real Nager.Date/
+Frankfurter APIs on any cold warehouse before it ever reaches the
+cutoff-validation check being tested. Both failures were a Frankfurter
+`ReadTimeout` (10s timeout, no retry) that failed the run for an unrelated
+reason, breaking the test's `'before the saved cutoff' in message` assertion.
+
+The real production run was never actually affected: its cached warehouse
+already has `fx_rates` loaded from its first ever run, so
+`ensure_holidays_and_fx` skips the network call there. This was purely a test
+isolating itself as the CI "Unit tests" step, not a real pipeline failure.
+
+Fixed by seeding empty `raw_operational.holidays`/`fx_rates` tables in the
+test's warehouse before calling `run_pipeline.main()`, so it skips both API
+pulls, same as any run after the very first one would. `pytest -q`: 21 passed,
+and noticeably faster with the network call gone.
+
+Note: this is after the 2026-12-08 09:00 deadline and the 12-08 to 12-11
+presentation window, so this commit is pure maintenance, not graded work.
